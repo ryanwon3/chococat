@@ -1,0 +1,5 @@
+:root { color-scheme: dark; background: #10132b; color: #f8e7bb; font: 16px system-ui; }
+body { margin: 0; }
+main { padding: 16px; }
+canvas { display: block; width: min(100%, calc((100dvh - 32px) * 1.5)); background: #252947; }
+:focus-visible { outline: 2px solid #ffc76a; outline-offset: 3px; }
