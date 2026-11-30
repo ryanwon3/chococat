@@ -318,3 +318,22 @@ AssertionError: expected 1 to be +0 // Object.is equality
 
 [exit 1]
 ```
+
+
+## Phase 2 verification
+
+The temporary Phase 2 checkout expired before publication. This section records checks run against the rebuilt and published implementation at `3980f8a`. The verification machine used Node.js 24, PostgreSQL 18.6, and Playwright Chromium 159.0.8154.6.
+
+| Check | Result |
+| --- | --- |
+| `npm run build` | Passed, including the TypeScript and production Vite builds |
+| `npm --prefix server run check` | Passed |
+| `npm test` | 26 simulation tests passed |
+| `npm run test:server` | 3 server integration tests passed |
+| `npm run test:e2e -- --workers=1` | 10 Chromium tests passed in 18.2 seconds |
+| `npm --prefix server audit --omit=dev` | Reported zero vulnerabilities for the resolved backend runtime dependencies |
+| Production-mode startup on a separate staging database | Passed migrations, worker ownership, static build serving, signup, and secure session cookie flags |
+
+The Phase 2 browser integration used the real account API, WebSocket, and PostgreSQL. It reloaded during an upgrade draft, confirmed the same 11-Star-Charm award after another reload, purchased rank 1 Familiar Vitality for 5 Charms, signed out and back in, reopened the result in Run History, and started the next Saved Solo run at 110 / 110 HP. The victory in that check used a server-only fixture near the end of the run. The existing guest browser regressions independently exercised complete victory and defeat runs.
+
+The server tests exercised case-insensitive account creation, separate password salts, origin checks, rate limits, session expiry and revocation, result rollback and repeat-safe payout, concurrent purchases, rank snapshot lifetime, and reconnect expiry. Railway deployment is pending.
