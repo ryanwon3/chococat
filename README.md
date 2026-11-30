@@ -1,44 +1,49 @@
 # Chococat’s Adventure · Midnight Observatory
 
-Phase 1 is a desktop-browser Solo Practice game. Play as Chococat, survive three escalating enemy waves, and defeat the Orrery Keeper. The Keeper enters after 2:00 of active play and starts Wave 4.
+**Solo Practice** runs in your browser. **Saved Solo** plays the same game on the server and saves signed-in players’ results, Star Charms, and Workshop ranks.
 
 ## Run locally
 
-Install Node.js 24 and npm, then run these commands from the repository root.
+Install Node.js 24 and PostgreSQL. Create separate application and test databases, copy [.env.example](./.env.example) to `.env`, and set the database URLs. Then run:
 
 ```sh
 npm ci
-npm run dev
+npm --prefix server install --no-package-lock
+npm run db:migrate
+npm run dev:server
 ```
 
-Open the address printed by Vite, then choose **Play** and **Solo Practice**. Use a keyboard and a desktop viewport of at least 1024 × 720.
+In a second terminal, run `npm run dev` and open **http://127.0.0.1:5173**. Use the same address as `APP_ORIGIN`. Use port 3000 for the local server so the Vite proxy reaches it. For Solo Practice alone, `npm ci` and `npm run dev` are enough.
 
 | Input | Action |
 | --- | --- |
 | WASD or arrow keys | Move |
-| Space | Dash in the direction you are moving or last faced |
-| 1, 2, 3 or click | Choose one upgrade during a draft |
-| Escape | Pause or resume the run |
+| Space | Dash |
+| 1–3 or click | Choose a stardust upgrade |
+| Escape | Pause or resume |
 
-Comet Thread fires automatically. Collect violet stardust to unlock upgrade choices and mint hearts to heal. Combat time freezes on pause and in drafts. **Play Again** starts a fresh run from the summary.
-
-Guest runs live in the current page session and clear on reload. Accounts, permanent upgrades, and multiplayer are planned in [spec.md](./spec.md).
+Sign up from the title screen, then choose **Play → Saved Solo**. Earn Star Charms from completed runs and use them in the **Workshop**. **Run History** opens past results.
 
 ## Verify
 
+Set `TEST_DATABASE_URL` for the server and browser integration tests. The database tests use their own schemas. Export `TEST_DATABASE_URL` in the terminal for Playwright.
+
 ```sh
+npm run build
+npm --prefix server run check
 npm test
+npm run test:server
 npx playwright install chromium
 npm run test:e2e
-npm run build
 ```
 
-| Check | Result |
-| --- | --- |
-| TypeScript and Vite production build | Passed after a clean `npm ci` |
-| Vitest simulation suite | 25 tests passed |
-| Playwright Chromium suite | 7 tests passed, including layout at 1024 × 720 and 1440 × 900 |
-| Complete defeat at 1024 × 720 | 0:46 active time. The summary appeared and reloading returned to the title. |
-| Complete Keeper victory at 1024 × 720 | 2:09 active time, 152 regular enemies, one boss, 4,220 damage, and a level 8 build. Both mouse and keyboard selected draft cards. Replay reset health, level, XP, and the clock. |
+See [testing.md](./testing.md) for evidence and [spec.md](./spec.md) for team modes.
 
-The recorded runs use build 0.1.0, Node.js 24.22.3, npm 11.19.1, and Chromium 159.0.8154.6. Playwright drove both complete runs through the production UI with seed 56 and accelerated frame delivery. Timing and results are browser regression evidence. Human playtesting remains pending.
+## Deploy to Railway
+
+Deploy this branch as one Railway service. The Dockerfile builds the client and runs Node, which serves HTTPS content through Railway’s ingress on the same origin as the API and WebSocket.
+
+- Add Railway PostgreSQL in the same project and set `DATABASE_URL` to its private connection URL.
+- Generate a public app domain. Railway supplies `RAILWAY_PUBLIC_DOMAIN` and `PORT`. Set `APP_ORIGIN` to the exact HTTPS origin if using a custom domain.
+- Use one replica with Serverless disabled. Startup applies migrations. The container health check is `/healthz`, and `/api/health` reports whether the run worker is ready.
+- Completed runs stay in PostgreSQL across a release. A stopped process marks still-active runs as interrupted when its replacement acquires the worker lock.
