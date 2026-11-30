@@ -5,10 +5,10 @@ import {
 import { orbitPosition } from '../game/combat';
 import type { Enemy, Keeper, Projectile, RunState } from '../game/types';
 import { combatStats } from '../game/upgrades';
+import { arenaAvatarPose, drawAvatar, PLAYER_AVATAR, reducedMotion } from './avatar';
 
 type Canvas = CanvasRenderingContext2D;
 let backdrop: HTMLCanvasElement | undefined;
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function circle(ctx: Canvas, x: number, y: number, radius: number, fill: string, stroke?: string) {
   ctx.beginPath();
@@ -205,7 +205,7 @@ function drawShot(ctx: Canvas, shot: Projectile) {
   circle(ctx, x, y, 2, '#fff2cc');
 }
 
-function drawPlayer(ctx: Canvas, run: RunState) {
+function drawPlayer(ctx: Canvas, run: RunState, walkStartedAt: number | null) {
   const { x, y, dashUntil, dashDirection, immuneUntil } = run.player;
   if (run.tick < dashUntil && !reducedMotion.matches) {
     circle(ctx, x - dashDirection.x * 16, y - dashDirection.y * 16, 14, '#82b7f056');
@@ -213,22 +213,25 @@ function drawPlayer(ctx: Canvas, run: RunState) {
   ctx.lineWidth = 2;
   circle(ctx, x, y, 15, '#182333', '#90c7ff');
   if (run.tick < immuneUntil && !reducedMotion.matches) circle(ctx, x, y, 18, '#f8b5c922', '#ffc6cc');
-  ctx.lineWidth = 1;
-  polygon(ctx, [x - 10, y - 3, x - 8, y - 12, x - 2, y - 6, x + 2, y - 6,
-    x + 8, y - 12, x + 10, y - 3, x + 10, y + 5, x + 5, y + 9, x - 5, y + 9, x - 10, y + 5],
-    '#201b2c', '#a0add0');
-  circle(ctx, x - 4, y, 2.1, '#fff2d4');
-  circle(ctx, x + 4, y, 2.1, '#fff2d4');
-  circle(ctx, x, y + 3, 1.4, '#be8662');
-  ctx.fillStyle = '#75b6f7';
-  ctx.fillRect(x - 6, y + 7, 12, 2);
+  const pose = arenaAvatarPose(run.tick, walkStartedAt, immuneUntil);
+  if (!drawAvatar(ctx, PLAYER_AVATAR[1], pose, x, y, 42)) {
+    ctx.lineWidth = 1;
+    polygon(ctx, [x - 10, y - 3, x - 8, y - 12, x - 2, y - 6, x + 2, y - 6,
+      x + 8, y - 12, x + 10, y - 3, x + 10, y + 5, x + 5, y + 9, x - 5, y + 9, x - 10, y + 5],
+      '#201b2c', '#a0add0');
+    circle(ctx, x - 4, y, 2.1, '#fff2d4');
+    circle(ctx, x + 4, y, 2.1, '#fff2d4');
+    circle(ctx, x, y + 3, 1.4, '#be8662');
+    ctx.fillStyle = '#75b6f7';
+    ctx.fillRect(x - 6, y + 7, 12, 2);
+  }
   ctx.fillStyle = '#e7f1ff';
   ctx.font = 'bold 11px system-ui';
   ctx.textAlign = 'center';
   ctx.fillText('P1', x, y > ARENA_HEIGHT - 35 ? y - 21 : y + 29);
 }
 
-export function renderRun(ctx: Canvas, run: RunState) {
+export function renderRun(ctx: Canvas, run: RunState, walkStartedAt: number | null) {
   if (!backdrop) {
     backdrop = document.createElement('canvas');
     backdrop.width = ARENA_WIDTH;
@@ -263,7 +266,7 @@ export function renderRun(ctx: Canvas, run: RunState) {
     circle(ctx, x, y, 8, '#ffc76a', '#5c3d4a');
     circle(ctx, x, y, 4, '#fff2b2');
   }
-  drawPlayer(ctx, run);
+  drawPlayer(ctx, run, walkStartedAt);
   if (run.keeper && run.tick < KEEPER_TICK + 2 * TICKS_PER_SECOND) {
     ctx.fillStyle = '#171930ed';
     ctx.fillRect(333, 51, 294, 32);

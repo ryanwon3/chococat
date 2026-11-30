@@ -117,9 +117,69 @@ function advance(page: Page, count: number) {
   return page.evaluate(frames => (window as TestWindow).advanceFrames!(frames), count);
 }
 
+
+type AvatarDraws = { arena: string[]; summary: string[] };
+type AvatarTestWindow = Window & { avatarDraws: AvatarDraws };
+
+async function traceAvatars(page: Page) {
+  await page.addInitScript(() => {
+    const draws: AvatarDraws = { arena: [], summary: [] };
+    (window as unknown as AvatarTestWindow).avatarDraws = draws;
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+      const [image, x, y] = args;
+      if (image instanceof HTMLImageElement && args.length === 9) {
+        const cells = this.canvas.classList.contains('summary-avatar') ? draws.summary : draws.arena;
+        const cell = `${x},${y}`;
+        if (cells.at(-1) !== cell) cells.push(cell);
+      }
+      Reflect.apply(drawImage, this, args);
+    };
+  });
+}
+
+function avatarDraws(page: Page, target: keyof AvatarDraws) {
+  return page.evaluate(which => (window as unknown as AvatarTestWindow).avatarDraws[which], target);
+}
+
+test('Chococat blinks, alternates walk poses, and freezes its pose while paused', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await installRunClock(page, 56);
+  await traceAvatars(page);
+  await startSolo(page);
+  await expect.poll(async () => {
+    await advance(page, 1);
+    return (await avatarDraws(page, 'arena')).at(-1);
+  }).toBe('0,0');
+  await page.keyboard.down('KeyD');
+  await advance(page, 1);
+  expect((await avatarDraws(page, 'arena')).at(-1)).toBe('313,0');
+  await advance(page, 12);
+  expect((await avatarDraws(page, 'arena')).at(-1)).toBe('627,0');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('KeyD');
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  const pausedDraws = await avatarDraws(page, 'arena');
+  await advance(page, 180);
+  expect(await avatarDraws(page, 'arena')).toEqual(pausedDraws);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await advance(page, 2);
+  expect((await avatarDraws(page, 'arena')).at(-1)).toBe('0,0');
+  await advance(page, 150);
+  expect(await avatarDraws(page, 'arena')).toContain('0,313');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.keyboard.down('KeyD');
+  await advance(page, 8);
+  expect((await avatarDraws(page, 'arena')).at(-1)).toBe('0,0');
+  await page.keyboard.up('KeyD');
+});
+
 test('a complete guest run reaches Defeat and reload clears the result', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 });
   await installRunClock(page, 56);
+  await traceAvatars(page);
   await startSolo(page);
   const draft = page.getByRole('dialog', { name: 'Choose an upgrade' });
   const result = page.getByRole('heading', { name: 'Defeat' });
@@ -128,6 +188,9 @@ test('a complete guest run reaches Defeat and reload clears the result', async (
     if (await draft.isVisible()) await page.keyboard.press('1');
   }
   await expect(result).toBeVisible();
+  await advance(page, 1);
+  expect(await avatarDraws(page, 'arena')).toContain('313,313');
+  expect(await avatarDraws(page, 'summary')).toEqual(['627,313']);
   await expect(page.getByText('0:46', { exact: true })).toBeVisible();
   await expect(page.getByText('Bosses defeated')).toBeVisible();
   await page.reload();
@@ -139,6 +202,8 @@ test('a full keyboard and mouse run defeats the Keeper and replays', async ({ pa
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1024, height: 720 });
   await installRunClock(page, 56);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await traceAvatars(page);
   await startSolo(page);
   await advance(page, 1);
 
@@ -173,6 +238,8 @@ test('a full keyboard and mouse run defeats the Keeper and replays', async ({ pa
   await testInfo.attach('Keeper attack preview', { body: await page.screenshot(), contentType: 'image/png' });
   await advance(page, 499);
   await expect(page.getByRole('heading', { name: 'Victory' })).toBeVisible();
+  await advance(page, 40);
+  expect(await avatarDraws(page, 'summary')).toEqual(['940,0', '940,313', '940,0']);
   await expect(page.getByText('2:09')).toBeVisible();
   await expect(page.getByText('Final build · Level 8')).toBeVisible();
   await expect(page.getByText('152', { exact: true })).toBeVisible();

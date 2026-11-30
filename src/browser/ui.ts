@@ -1,6 +1,7 @@
 import { TICKS_PER_SECOND, waveNumber } from '../game/config';
 import type { Draft, Ranks, RunState, RunSummary, UpgradeId } from '../game/types';
 import { UPGRADE_IDS, UPGRADES, xpForLevel } from '../game/upgrades';
+import { drawAvatar, outcomeAvatarPose, PLAYER_AVATAR, type AvatarPose } from './avatar';
 
 export interface UiActions {
   onStartSolo(): void;
@@ -24,6 +25,7 @@ export interface UiView {
   showPause(): void;
   showDraft(draft: Draft, ranks: Ranks): void;
   showSummary(summary: RunSummary): void;
+  renderSummaryAvatar(timestamp: number): void;
 }
 
 function formatTime(tick: number): string {
@@ -52,6 +54,7 @@ function setText(node: HTMLElement, value: string) {
 
 export function mountUi(root: HTMLElement, actions: UiActions): UiView {
   let runView: ReturnType<typeof bindRun> | null = null;
+  let renderSummaryAvatar: (timestamp: number) => void = () => {};
 
   function query<T extends HTMLElement>(selector: string): T {
     return root.querySelector<T>(selector)!;
@@ -65,6 +68,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
 
   function showTitle(focus = false) {
     runView = null;
+    renderSummaryAvatar = () => {};
     root.innerHTML = `<section class="menu title-screen">
       ${sky}
       <div class="menu-content">
@@ -118,6 +122,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
   }
 
   function showRun() {
+    renderSummaryAvatar = () => {};
     root.innerHTML = `<div class="game">
       <header class="hud">
         <div class="vitals">
@@ -230,7 +235,10 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
       ${sky}
       <div class="menu-content">
         <p class="series">Solo Practice</p>
-        <h1>${title}</h1>
+        <div class="summary-heading">
+          <h1>${title}</h1>
+          <canvas class="summary-avatar" width="160" height="160" aria-hidden="true"></canvas>
+        </div>
         <dl class="summary-stats">
           <div><dt>Time survived</dt><dd>${formatTime(summary.tick)}</dd></div>
           <div><dt>Enemies defeated</dt><dd>${summary.regularKills}</dd></div>
@@ -243,12 +251,26 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
         <button class="quiet" data-menu>Main Menu</button></div>
       </div>
     </section>`;
+    const context = query<HTMLCanvasElement>('.summary-avatar').getContext('2d');
+    if (context) {
+      const size = context.canvas.width;
+      let startedAt: number | undefined;
+      let lastPose: AvatarPose | undefined;
+      renderSummaryAvatar = timestamp => {
+        startedAt ??= timestamp;
+        const pose = outcomeAvatarPose(summary.outcome, timestamp - startedAt);
+        if (pose === lastPose) return;
+        context.clearRect(0, 0, size, size);
+        if (drawAvatar(context, PLAYER_AVATAR[1], pose, size / 2, size / 2, size)) lastPose = pose;
+      };
+    }
     button('[data-again]', actions.onPlayAgain).focus();
     button('[data-menu]', actions.onMainMenu);
   }
 
   return {
     showTitle, showModeSelect, showRun, focusArena, updateHud, showPause, showDraft, showSummary,
+    renderSummaryAvatar: timestamp => renderSummaryAvatar(timestamp),
     canvas: () => runView?.canvas,
     arenaFocused: () => Boolean(runView && document.activeElement === runView.arena),
   };

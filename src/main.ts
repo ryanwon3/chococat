@@ -11,6 +11,7 @@ let run: RunState | null = null;
 let context: CanvasRenderingContext2D | null = null;
 let previousStatus: RunState['status'] | undefined;
 let shownDraft: number | undefined;
+let walkStartedAt: number | null = null;
 
 const ui = mountUi(document.querySelector<HTMLElement>('#app')!, {
   onStartSolo: startSolo,
@@ -41,7 +42,12 @@ const ui = mountUi(document.querySelector<HTMLElement>('#app')!, {
 });
 const input = bindInput(window, () => run?.status === 'playing' && ui.arenaFocused());
 const clock = createClock(() => {
-  if (run) stepRun(run, input.consume());
+  if (!run || run.status !== 'playing') return;
+  const { x, y } = run.player;
+  stepRun(run, input.consume());
+  walkStartedAt = run.player.x !== x || run.player.y !== y
+    ? walkStartedAt ?? run.tick
+    : null;
 });
 
 function startSolo() {
@@ -50,10 +56,11 @@ function startSolo() {
   clock.reset();
   previousStatus = undefined;
   shownDraft = undefined;
+  walkStartedAt = null;
   ui.showRun();
   context = ui.canvas()?.getContext('2d') ?? null;
   syncUi();
-  if (context) renderRun(context, run);
+  if (context) renderRun(context, run, walkStartedAt);
 }
 
 function syncUi() {
@@ -104,8 +111,9 @@ function frame(timestamp: number) {
   clock.frame(timestamp, run?.status === 'playing' && !document.hidden);
   if (run && context) {
     syncUi();
-    if (context) renderRun(context, run);
+    if (context) renderRun(context, run, walkStartedAt);
   }
+  ui.renderSummaryAvatar(timestamp);
   requestAnimationFrame(frame);
 }
 

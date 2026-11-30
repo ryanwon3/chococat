@@ -202,6 +202,8 @@ canvas { display: block; width: 100%; height: auto; }
 .upgrade-symbol { width: 1.7rem; color: #663f76; }
 .upgrade-card span:not(.upgrade-symbol), .upgrade-card small { font-size: 0.78rem; font-weight: 500; }
 .upgrade-card small { color: #644773; align-self: end; }
+.summary-heading { display: flex; align-items: center; gap: 1rem; }
+.summary-avatar { flex: none; width: clamp(3rem, 11vw, 7rem); }
 .summary-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; width: min(100%, 29rem); }
 .summary-stats > div { padding: 0.65rem 0.85rem; border: 1px solid #74627e; border-radius: 0.42rem; background: #24263f; }
 .summary-stats dt { color: #d1c5df; font-size: 0.77rem; }
