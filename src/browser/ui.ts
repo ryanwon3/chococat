@@ -1,10 +1,18 @@
 import { TICKS_PER_SECOND, waveNumber } from '../game/config';
-import type { Draft, Ranks, RunState, RunSummary, UpgradeId } from '../game/types';
+import type { RunFrame } from '../shared/saved-solo';
+import type { Draft, Ranks, RunSummary, UpgradeId } from '../game/types';
 import { UPGRADE_IDS, UPGRADES, xpForLevel } from '../game/upgrades';
 import { drawAvatar, outcomeAvatarPose, PLAYER_AVATAR, type AvatarPose } from './avatar';
 
 export interface UiActions {
   onStartSolo(): void;
+  onModes(): void;
+  onSaved(): void;
+  onSignIn(): void;
+  onSignOut(): void;
+  onWorkshop(): void;
+  onHistory(): void;
+  onRetry(): void;
   onPause(): void;
   onResume(): void;
   onPick(draftId: number, upgradeId: UpgradeId): void;
@@ -17,14 +25,17 @@ export interface UiActions {
 export interface UiView {
   showTitle(focus?: boolean): void;
   showModeSelect(): void;
-  showRun(): void;
+  showRun(saved?: boolean): void;
+  setAccount(username: string | null): void;
+  setConnection(message: string, terminal?: boolean): void;
+  setAward(state: 'saving' | 'pending' | 'ready', amount?: number, balance?: number): void;
   focusArena(): void;
   arenaFocused(): boolean;
   canvas(): HTMLCanvasElement | undefined;
-  updateHud(run: RunState): void;
+  updateHud(run: RunFrame): void;
   showPause(): void;
   showDraft(draft: Draft, ranks: Ranks): void;
-  showSummary(summary: RunSummary): void;
+  showSummary(summary: RunSummary, saved?: boolean): void;
   renderSummaryAvatar(timestamp: number): void;
 }
 
@@ -53,6 +64,8 @@ function setText(node: HTMLElement, value: string) {
 }
 
 export function mountUi(root: HTMLElement, actions: UiActions): UiView {
+  let username: string | null = null;
+  let savedRun = false;
   let runView: ReturnType<typeof bindRun> | null = null;
   let renderSummaryAvatar: (timestamp: number) => void = () => {};
 
@@ -75,11 +88,23 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
         <p class="series">Chococat’s Adventure</p>
         <h1>Midnight<br>Observatory</h1>
         <p class="intro">The observatory comes alive at midnight.<br>Keep its lights burning.</p>
-        <button class="primary" data-play>Play <span aria-hidden="true">→</span></button>
+        <button class="primary" data-play>Play <span aria-hidden="true">→</span></button><div class="account-nav"></div>
       </div>
       <div class="control-guide">${controls}</div>
     </section>`;
-    const play = button('[data-play]', showModeSelect);
+    const play = button('[data-play]', actions.onModes);
+    const nav = query<HTMLElement>('.account-nav');
+    if (username) {
+      nav.innerHTML = '<span data-user></span><button class="quiet" data-workshop>Workshop</button>' +
+        '<button class="quiet" data-history>Run History</button><button class="quiet" data-sign-out>Sign Out</button>';
+      setText(query('[data-user]'), username);
+      button('[data-workshop]', actions.onWorkshop);
+      button('[data-history]', actions.onHistory);
+      button('[data-sign-out]', actions.onSignOut);
+    } else {
+      nav.innerHTML = '<button class="quiet" data-sign-in>Sign In</button>';
+      button('[data-sign-in]', actions.onSignIn);
+    }
     if (focus) play.focus();
   }
 
@@ -97,10 +122,15 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
             <button class="primary" data-solo>Solo Practice</button>
           </div>
         </div>
+        <div class="mode-card"><div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
+          <div><h2>Saved Solo</h2><p>Earn Star Charms and bring Workshop upgrades into your run.</p>
+          <button class="primary" data-saved>Saved Solo</button></div>
+        </div>
         <button class="quiet back" data-back>Back</button>
       </div>
     </section>`;
-    button('[data-back]', () => showTitle(true));
+    button('[data-back]', actions.onMainMenu);
+    button('[data-saved]', actions.onSaved);
     button('[data-solo]', actions.onStartSolo).focus();
   }
 
@@ -121,7 +151,8 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
     runView?.arena.focus({ preventScroll: true });
   }
 
-  function showRun() {
+  function showRun(saved = false) {
+    savedRun = saved;
     renderSummaryAvatar = () => {};
     root.innerHTML = `<div class="game">
       <header class="hud">
@@ -142,6 +173,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
       </header>
       <section class="arena" aria-label="Observatory arena" tabindex="0">
         <canvas width="960" height="640" aria-hidden="true"></canvas>
+        <div class="connection-note" data-connection hidden><p role="status"></p><button class="quiet" data-connection-home hidden>Main Menu</button></div>
       </section>
       <footer class="game-footer">
         <div class="xp-block"><span data-level>Level 1</span><meter aria-label="Stardust XP"
@@ -153,10 +185,11 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
     runView = bindRun();
     runView.arena.addEventListener('blur', actions.onArenaBlur);
     button('[data-pause]', actions.onPause);
+    button('[data-connection-home]', actions.onMainMenu);
     focusArena();
   }
 
-  function updateHud(run: RunState) {
+  function updateHud(run: RunFrame) {
     const view = runView;
     if (!view) return;
     view.health.max = run.player.maxHp;
@@ -203,7 +236,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
   }
 
   function showPause() {
-    openOverlay(`<p class="series">Solo Practice</p><h2 id="overlay-title">Paused</h2>
+    openOverlay(`<p class="series">${savedRun ? 'Saved Solo' : 'Solo Practice'}</p><h2 id="overlay-title">Paused</h2>
       <div class="control-guide">${controls}</div>
       <div class="actions"><button class="primary" data-resume>Resume</button>
       <button class="quiet" data-leave>Leave Run</button></div>`, '', actions.onResume);
@@ -228,13 +261,13 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
     dialog.querySelector('button')!.focus();
   }
 
-  function showSummary(summary: RunSummary) {
+  function showSummary(summary: RunSummary, saved?: boolean) {
     runView = null;
     const title = { victory: 'Victory', defeat: 'Defeat', abandoned: 'Abandoned' }[summary.outcome];
     root.innerHTML = `<section class="menu summary-screen">
       ${sky}
       <div class="menu-content">
-        <p class="series">Solo Practice</p>
+        <p class="series">${saved ? 'Saved Solo' : 'Solo Practice'}</p>
         <div class="summary-heading">
           <h1>${title}</h1>
           <canvas class="summary-avatar" width="160" height="160" aria-hidden="true"></canvas>
@@ -247,7 +280,9 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
         </dl>
         <div class="final-build"><h2>Final build · Level ${summary.level}</h2>
           <div class="build">${buildLine(summary.ranks, true)}</div></div>
-        <div class="actions"><button class="primary" data-again>Play Again</button>
+        ${saved ? '<p class="account-balance" role="status" data-award>Saving result…</p><p data-balance-after></p>' : ''}
+        <div class="actions"><button class="primary" data-again ${saved ? 'disabled' : ''}>Play Again</button>
+        ${saved ? '<button class="quiet" data-summary-workshop>Workshop</button><button class="quiet" data-retry hidden>Retry result</button>' : ''}
         <button class="quiet" data-menu>Main Menu</button></div>
       </div>
     </section>`;
@@ -264,11 +299,44 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
         if (drawAvatar(context, PLAYER_AVATAR[1], pose, size / 2, size / 2, size)) lastPose = pose;
       };
     }
-    button('[data-again]', actions.onPlayAgain).focus();
+    const replay = button('[data-again]', actions.onPlayAgain);
+    if (saved) {
+      button('[data-summary-workshop]', actions.onWorkshop);
+      button('[data-retry]', actions.onRetry);
+      query('h1').tabIndex = -1;
+      query('h1').focus();
+    } else replay.focus();
     button('[data-menu]', actions.onMainMenu);
   }
 
   return {
+    setAccount(value) { username = value; },
+    setConnection(message, terminal = false) {
+      const notice = root.querySelector<HTMLElement>('[data-connection]');
+      if (!notice) return;
+      const dialog = runView?.dialog;
+      if (terminal && dialog?.open) dialog.close();
+      notice.hidden = !message;
+      setText(notice.querySelector('p')!, message);
+      notice.querySelector<HTMLButtonElement>('button')!.hidden = !terminal;
+      const prior = dialog?.querySelector('[data-connection-dialog]');
+      if (prior && !message) prior.remove();
+      else if (dialog?.open && message) {
+        const line = prior ?? document.createElement('p');
+        line.setAttribute('data-connection-dialog', '');
+        line.setAttribute('role', 'status');
+        line.textContent = message;
+        if (!prior) dialog.append(line);
+      }
+    },
+    setAward(state, amount, balance) {
+      const award = root.querySelector<HTMLElement>('[data-award]');
+      if (!award) return;
+      award.textContent = state === 'ready' ? '+' + amount + ' Star Charms' : state === 'pending' ? 'Result pending' : 'Saving result…';
+      setText(query('[data-balance-after]'), state === 'ready' ? 'Balance after run · ' + balance + ' Star Charms' : '');
+      query<HTMLButtonElement>('[data-again]').disabled = state !== 'ready';
+      query<HTMLButtonElement>('[data-retry]').hidden = state !== 'pending';
+    },
     showTitle, showModeSelect, showRun, focusArena, updateHud, showPause, showDraft, showSummary,
     renderSummaryAvatar: timestamp => renderSummaryAvatar(timestamp),
     canvas: () => runView?.canvas,

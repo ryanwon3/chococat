@@ -1,3 +1,4 @@
+import type { RunFrame } from '../shared/saved-solo';
 import {
   ARENA_HEIGHT, ARENA_WIDTH, KEEPER_GAP_SIZE, KEEPER_SLOTS, KEEPER_TICK,
   TAU, TICKS_PER_SECOND,
@@ -205,7 +206,7 @@ function drawShot(ctx: Canvas, shot: Projectile) {
   circle(ctx, x, y, 2, '#fff2cc');
 }
 
-function drawPlayer(ctx: Canvas, run: RunState, walkStartedAt: number | null) {
+function drawPlayer(ctx: Canvas, run: RunFrame, walkStartedAt: number | null) {
   const { x, y, dashUntil, dashDirection, immuneUntil } = run.player;
   if (run.tick < dashUntil && !reducedMotion.matches) {
     circle(ctx, x - dashDirection.x * 16, y - dashDirection.y * 16, 14, '#82b7f056');
@@ -231,7 +232,7 @@ function drawPlayer(ctx: Canvas, run: RunState, walkStartedAt: number | null) {
   ctx.fillText('P1', x, y > ARENA_HEIGHT - 35 ? y - 21 : y + 29);
 }
 
-export function renderRun(ctx: Canvas, run: RunState, walkStartedAt: number | null) {
+export function renderRun(ctx: Canvas, run: RunFrame, walkStartedAt: number | null) {
   if (!backdrop) {
     backdrop = document.createElement('canvas');
     backdrop.width = ARENA_WIDTH;

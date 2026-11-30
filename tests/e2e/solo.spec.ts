@@ -24,7 +24,10 @@ test('guest can enter Solo Practice with a keyboard', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Choose a mode' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Solo Practice', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Saved Solo', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Back' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
   const arena = page.getByRole('region', { name: 'Observatory arena' });

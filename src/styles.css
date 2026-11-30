@@ -217,3 +217,35 @@ canvas { display: block; width: 100%; height: auto; }
   .draft-cards { grid-template-columns: 1fr; }
   .game-footer { flex-wrap: wrap; }
 }
+
+.account-nav, .account-form, .workshop-list, .history-list { display:flex; flex-wrap:wrap; gap:.75rem; }
+.account-nav { align-items:center; margin-top:.85rem; }
+.account-nav [data-user] { color:#f2d093; }
+.account-screen { overflow-y:auto; min-height:100dvh; }
+.account-content { width:min(46rem,100%); padding:1.5rem; }
+.account-content h1 { font-size:clamp(2rem,6vw,3.4rem); }
+.account-form, .history-list { flex-direction:column; }
+.account-form { max-width:26rem; margin:1rem 0; }
+.account-form label { display:grid; gap:.4rem; }
+.account-form input {
+  width:100%; min-height:2.55rem; border:1px solid #8e78a0; border-radius:.35rem;
+  background:#17172e; color:#fff4d8; padding:.55rem .7rem; font:inherit;
+}
+.account-form input:focus-visible { outline:2px solid #ffc76a; outline-offset:2px; }
+.account-form button { align-self:start; }
+.account-message { color:#ffc2b4; min-height:1.25rem; overflow-wrap:anywhere; }
+.account-balance { color:#ffda88; font-weight:700; }
+.workshop-list { margin:1rem 0; }
+.workshop-card { flex:1 1 11rem; padding:1rem; border:1px solid #68577d; border-radius:.55rem; background:#23223a; }
+.workshop-card h2 { margin:0; font-size:1.16rem; }
+.workshop-card p { margin:.5rem 0; }
+.history-row { text-align:left; }
+.connection-note {
+  position:absolute; z-index:2; top:.55rem; left:50%; transform:translateX(-50%);
+  width:max-content; max-width:95%; padding:.5rem .85rem; background:#17172e; border:1px solid #68577d;
+  border-radius:.4rem; text-align:center;
+}
+.connection-note p { margin:0; }
+.connection-note button:not([hidden]) { margin-top:.5rem; }
+[hidden] { display:none !important; }
+button:disabled { opacity:.55; cursor:default; }
