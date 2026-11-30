@@ -7,7 +7,8 @@
     "dev": "node --env-file-if-exists=../.env --watch --import tsx index.ts",
     "db:migrate": "node --env-file-if-exists=../.env --import tsx migrate.ts",
     "test": "node --env-file-if-exists=../.env ../node_modules/vitest/vitest.mjs run --root .. server",
-    "check": "tsc --noEmit -p tsconfig.json"
+    "check": "tsc --noEmit -p tsconfig.json",
+    "test:fixture": "node --import tsx e2e-fixture.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

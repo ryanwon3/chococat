@@ -6,7 +6,7 @@ export default defineConfig({
   use: { baseURL: 'http://127.0.0.1:5173' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
-    ...(integration ? [{ command: 'npm --prefix server exec -- tsx e2e-fixture.ts',
+    ...(integration ? [{ command: 'npm --prefix server run test:fixture',
       url: 'http://127.0.0.1:3000/healthz', reuseExistingServer: false }] : []),
     { command: 'npm run dev -- --host 127.0.0.1 --strictPort', url: 'http://127.0.0.1:5173',
       reuseExistingServer: !integration && !process.env.CI },
