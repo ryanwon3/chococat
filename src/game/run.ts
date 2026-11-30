@@ -1,6 +1,7 @@
-import { ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HP, VERSION } from './config';
+import { ARENA_HEIGHT, ARENA_WIDTH, KEEPER_TICK, PLAYER_HP, VERSION } from './config';
 import { fireComet, movePlayer, resolveContact, resolveDeaths, updateOrbit, updateProjectiles } from './combat';
 import { spawnScheduledBatch, updateEnemies } from './enemies';
+import { enterKeeper, updateKeeper } from './keeper';
 import { nextRandom } from './rng';
 import type { Outcome, RunInput, RunState } from './types';
 import { openDraft, updatePickups } from './upgrades';
@@ -50,16 +51,19 @@ export function getSummary(run: RunState) {
 export function stepRun(run: RunState, input: RunInput) {
   if (run.status !== 'playing') return;
   run.tick++;
-  spawnScheduledBatch(run);
+  if (run.tick === KEEPER_TICK) enterKeeper(run);
+  else spawnScheduledBatch(run);
   movePlayer(run, input);
   updateEnemies(run);
   fireComet(run);
   updateOrbit(run);
   updateProjectiles(run, true);
+  updateKeeper(run);
   updateProjectiles(run, false);
   resolveContact(run);
   resolveDeaths(run);
   if (run.player.hp <= 0) finish(run, 'defeat');
+  else if (run.stats.bossKills > 0) finish(run, 'victory');
   else {
     updatePickups(run);
     openDraft(run);

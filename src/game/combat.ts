@@ -68,7 +68,7 @@ export function emitProjectile(
 }
 
 function targets(run: RunState): Target[] {
-  return run.enemies;
+  return run.keeper ? [...run.enemies, run.keeper] : run.enemies;
 }
 
 export function fireComet(run: RunState) {
@@ -168,4 +168,8 @@ export function resolveDeaths(run: RunState) {
     }
     return false;
   });
+  if (run.keeper && run.keeper.hp <= 0) {
+    run.stats.bossKills++;
+    run.keeper = null;
+  }
 }
