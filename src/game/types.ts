@@ -1,3 +1,5 @@
+import type { WorkshopRanks } from '../shared/workshop';
+
 export interface Point { x: number; y: number }
 export interface RunInput { moveX: number; moveY: number; dashPressed: boolean }
 export type RunStatus = 'playing' | 'paused' | 'draft' | 'ended';
@@ -86,6 +88,7 @@ export interface RunSummary extends RunStats {
 
 export interface RunState {
   version: string;
+  workshopRanks: Readonly<WorkshopRanks>;
   tick: number;
   status: RunStatus;
   outcome: Outcome | null;

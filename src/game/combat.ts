@@ -102,7 +102,7 @@ function hurtEnemy(run: RunState, enemy: Target, damage: number) {
   run.stats.damageDealt += lost;
 }
 
-export function orbitPosition(run: RunState, index: number): Point {
+export function orbitPosition(run: Pick<RunState, 'player' | 'tick'>, index: number): Point {
   const angle = TAU * (run.tick % ORBIT_PERIOD) / ORBIT_PERIOD + index * Math.PI;
   return {
     x: run.player.x + ORBIT_RADIUS * Math.cos(angle),

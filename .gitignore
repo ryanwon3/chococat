@@ -3,3 +3,7 @@ dist/
 playwright-report/
 test-results/
 .superpowers/
+
+.env
+.env.*
+!.env.example

@@ -1,0 +1,26 @@
+{
+  "name": "observatory-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=../.env --import tsx index.ts",
+    "dev": "node --env-file-if-exists=../.env --watch --import tsx index.ts",
+    "db:migrate": "node --env-file-if-exists=../.env --import tsx migrate.ts",
+    "test": "node --env-file-if-exists=../.env ../node_modules/vitest/vitest.mjs run --root .. server",
+    "check": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/static": "^8.3.0",
+    "@fastify/websocket": "^11.2.0",
+    "argon2": "^0.45.2",
+    "fastify": "^5.6.2",
+    "pg": "^8.16.3",
+    "tsx": "^4.20.6"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.5",
+    "@types/ws": "^8.18.1",
+    "ws": "^8.18.3"
+  }
+}

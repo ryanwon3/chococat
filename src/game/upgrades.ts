@@ -13,7 +13,7 @@ export const UPGRADES: Record<UpgradeId, { name: string; description: string }> 
   heart: { name: 'Sturdy Heart', description: '+10 max HP and heal 10 HP.' },
 };
 
-export function combatStats(run: RunState) {
+export function combatStats(run: Pick<RunState, 'ranks' | 'workshopRanks'>) {
   const { comet, orbit, wick, paws, magnet } = run.ranks;
   const wickMultiplier = Math.max(0.35, 1 / (1 + 0.12 * wick));
   const wickCapRank = Math.ceil((1 / 0.35 - 1) / 0.12);
@@ -21,10 +21,10 @@ export function combatStats(run: RunState) {
     cometDamage: COMET_DAMAGE + 4 * comet + 2 * Math.max(0, wick - wickCapRank),
     cometInterval: Math.ceil(COMET_INTERVAL * wickMultiplier),
     cometHits: 1 + Number(comet >= 2) + Number(comet >= 4),
-    dashCooldown: Math.ceil(DASH_COOLDOWN / (1 + 0.16 * paws / (1 + 0.07 * paws))),
+    dashCooldown: Math.ceil(DASH_COOLDOWN * (1 - 0.06 * run.workshopRanks.practice) / (1 + 0.16 * paws / (1 + 0.07 * paws))),
     orbitCount: Number(orbit >= 1) + Number(orbit >= 3),
     orbitDamage: 6 + 3 * orbit,
-    pickupRadius: 48 + 96 * magnet / (magnet + 3),
+    pickupRadius: 48 + 8 * run.workshopRanks.reach + 96 * magnet / (magnet + 3),
   };
 }
 

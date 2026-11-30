@@ -10,7 +10,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run tests/sim",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "dev:server": "npm --prefix server run dev",
+    "start": "npm --prefix server start",
+    "test:server": "npm --prefix server test"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

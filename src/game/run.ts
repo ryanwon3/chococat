@@ -1,3 +1,4 @@
+import { ZERO_RANKS, type WorkshopRanks } from '../shared/workshop';
 import { ARENA_HEIGHT, ARENA_WIDTH, KEEPER_TICK, PLAYER_HP, VERSION } from './config';
 import { fireComet, movePlayer, resolveContact, resolveDeaths, updateOrbit, updateProjectiles } from './combat';
 import { spawnScheduledBatch, updateEnemies } from './enemies';
@@ -6,11 +7,13 @@ import { nextRandom } from './rng';
 import type { Outcome, RunInput, RunState } from './types';
 import { openDraft, updatePickups } from './upgrades';
 
-export function createRun(seed: number): RunState {
+export function createRun(seed: number, workshopRanks: Readonly<WorkshopRanks> = ZERO_RANKS): RunState {
+  const hp = PLAYER_HP + 10 * workshopRanks.vitality;
   return {
+    workshopRanks: Object.freeze({ ...workshopRanks }),
     version: VERSION, tick: 0, status: 'playing', outcome: null,
     player: {
-      x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2, hp: PLAYER_HP, maxHp: PLAYER_HP,
+      x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2, hp, maxHp: hp,
       facing: { x: 0, y: -1 }, dashDirection: { x: 0, y: -1 },
       dashUntil: 0, dashReadyAt: 0, immuneUntil: 0, cometReadyAt: 0,
     },
