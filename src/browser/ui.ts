@@ -32,9 +32,9 @@ function formatTime(tick: number): string {
 }
 
 const sky = `<div class="sky" aria-hidden="true">
-  <div class="star-chart"><i></i><i></i><b>✦</b><em>✧</em></div>
-  <span class="sky-star one">·</span><span class="sky-star two">+</span><span class="sky-star three">✦</span>
-  <span class="sky-star four">·</span><span class="sky-star five">✧</span>
+  <div class="star-chart"><i></i><i></i><b class="star-spark"></b><em class="star-spark"></em></div>
+  <span class="sky-star one">·</span><span class="sky-star two">+</span><span class="sky-star three star-spark"></span>
+  <span class="sky-star four">·</span><span class="sky-star five star-spark"></span>
 </div>`;
 
 const controls = `<span><kbd>WASD</kbd> or <kbd>↑ ↓ ← →</kbd> Move</span>
@@ -42,7 +42,7 @@ const controls = `<span><kbd>WASD</kbd> or <kbd>↑ ↓ ← →</kbd> Move</span
 
 function buildLine(ranks: Readonly<Ranks>, initial: boolean): string {
   return UPGRADE_IDS.filter(id => ranks[id] > 0 || (initial && id === 'comet'))
-    .map(id => `<span><b aria-hidden="true">${UPGRADES[id].symbol}</b> ${UPGRADES[id].name}
+    .map(id => `<span><b class="upgrade-icon" data-icon="${id}" aria-hidden="true"></b> ${UPGRADES[id].name}
       ${ranks[id] ? `<small>R${ranks[id]}</small>` : ''}</span>`).join('');
 }
 
@@ -86,7 +86,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
         <p class="series">Midnight Observatory</p>
         <h1>Choose a mode</h1>
         <div class="mode-card">
-          <div class="mode-art" aria-hidden="true">✦</div>
+          <div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
           <div>
             <h2>Solo Practice</h2>
             <p>Play as Chococat. Survive the waves and defeat the Orrery Keeper.</p>
@@ -212,7 +212,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
       <div class="draft-cards">${draft.options.map((id, index) => `
         <button class="upgrade-card" data-option="${index}">
           <kbd>${index + 1}</kbd>
-          <span class="upgrade-symbol" aria-hidden="true">${UPGRADES[id].symbol}</span>
+          <span class="upgrade-symbol upgrade-icon" data-icon="${id}" aria-hidden="true"></span>
           <strong>${UPGRADES[id].name}</strong>
           <span>${UPGRADES[id].description}</span>
           <small>Rank ${ranks[id]} → ${ranks[id] + 1}</small>

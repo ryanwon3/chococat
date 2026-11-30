@@ -270,6 +270,6 @@ export function renderRun(ctx: Canvas, run: RunState) {
     ctx.fillStyle = '#ffe2a4';
     ctx.font = 'bold 15px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText('✦   THE ORRERY KEEPER AWAKENS   ✦', 480, 72);
+    ctx.fillText('THE ORRERY KEEPER AWAKENS', 480, 72);
   }
 }

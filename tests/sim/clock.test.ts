@@ -45,3 +45,17 @@ test('a dash key edge is consumed once and repeat is ignored', () => {
   expect(input.consume().moveX).toBe(0);
   input.dispose();
 });
+
+test('movement requires a fresh press after blur, even if a key is still held', () => {
+  const target = new EventTarget();
+  const input = bindInput(target);
+  key(target, 'keydown', 'KeyD');
+  expect(input.consume().moveX).toBe(1);
+  target.dispatchEvent(new Event('blur'));
+  key(target, 'keydown', 'KeyD', true);
+  expect(input.consume().moveX).toBe(0);
+  key(target, 'keyup', 'KeyD');
+  key(target, 'keydown', 'KeyD');
+  expect(input.consume().moveX).toBe(1);
+  input.dispose();
+});

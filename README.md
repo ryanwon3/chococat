@@ -36,7 +36,7 @@ npm run build
 | Check | Result |
 | --- | --- |
 | TypeScript and Vite production build | Passed after a clean `npm ci` |
-| Vitest simulation suite | 24 tests passed |
+| Vitest simulation suite | 25 tests passed |
 | Playwright Chromium suite | 7 tests passed, including layout at 1024 × 720 and 1440 × 900 |
 | Complete defeat at 1024 × 720 | 0:46 active time. The summary appeared and reloading returned to the title. |
 | Complete Keeper victory at 1024 × 720 | 2:09 active time, 152 regular enemies, one boss, 4,220 damage, and a level 8 build. Both mouse and keyboard selected draft cards. Replay reset health, level, XP, and the clock. |

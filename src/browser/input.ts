@@ -31,7 +31,7 @@ export function bindInput(target: EventTarget, enabled = () => true): BrowserInp
     if (!enabled() || isEditable(key.target) || key.ctrlKey || key.metaKey || key.altKey) return;
     if (MOVEMENT.has(key.code)) {
       key.preventDefault();
-      held.add(key.code);
+      if (!key.repeat) held.add(key.code);
     } else if (key.code === 'Space') {
       key.preventDefault();
       if (!key.repeat && !held.has(key.code)) pendingDash = true;

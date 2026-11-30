@@ -4,13 +4,13 @@ import type { Draft, RunState, UpgradeId } from './types';
 
 export const UPGRADE_IDS: readonly UpgradeId[] = ['comet', 'orbit', 'wick', 'paws', 'magnet', 'heart'];
 
-export const UPGRADES: Record<UpgradeId, { name: string; symbol: string; description: string }> = {
-  comet: { name: 'Comet Thread', symbol: '✦', description: '+4 projectile damage per rank. Pierce more enemies at ranks 2 and 4.' },
-  orbit: { name: 'Lantern Orbit', symbol: '☼', description: 'An orbiting lantern burns nearby enemies. Add a second lantern at rank 3.' },
-  wick: { name: 'Quick Wick', symbol: '⚡', description: 'Comet Thread fires more often. At the speed cap, extra ranks add damage.' },
-  paws: { name: 'Soft Paws', symbol: '➶', description: 'Shorten the time between dashes.' },
-  magnet: { name: 'Stardust Magnet', symbol: '◆', description: 'Pull stardust in from farther away.' },
-  heart: { name: 'Sturdy Heart', symbol: '♥', description: '+10 max HP and heal 10 HP.' },
+export const UPGRADES: Record<UpgradeId, { name: string; description: string }> = {
+  comet: { name: 'Comet Thread', description: '+4 projectile damage per rank. Pierce more enemies at ranks 2 and 4.' },
+  orbit: { name: 'Lantern Orbit', description: 'An orbiting lantern burns nearby enemies. Add a second lantern at rank 3.' },
+  wick: { name: 'Quick Wick', description: 'Comet Thread fires more often. At the speed cap, extra ranks add damage.' },
+  paws: { name: 'Soft Paws', description: 'Shorten the time between dashes.' },
+  magnet: { name: 'Stardust Magnet', description: 'Pull stardust in from farther away.' },
+  heart: { name: 'Sturdy Heart', description: '+10 max HP and heal 10 HP.' },
 };
 
 export function combatStats(run: RunState) {

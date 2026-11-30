@@ -83,9 +83,16 @@ kbd {
 }
 .star-chart i { position: absolute; inset: 10%; border: 1px solid #d8b37d58; border-radius: 50%; }
 .star-chart i:nth-child(2) { inset: 22%; transform: rotate(-37deg) scaleX(0.45); border-color: #e4c99391; }
-.star-chart b, .star-chart em { position: absolute; color: #ffdc9a; font-style: normal; font-weight: 400; }
-.star-chart b { top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: clamp(4rem, 13vw, 12rem); text-shadow: 0 0 48px #ffd18c6b; }
-.star-chart em { right: 17%; top: 65%; font-size: 1.6rem; }
+.star-spark {
+  display: block; width: 0.85rem; aspect-ratio: 1; background: #ffdc9a;
+  clip-path: polygon(50% 0, 61% 36%, 100% 50%, 61% 64%, 50% 100%, 39% 64%, 0 50%, 39% 36%);
+}
+.star-chart b, .star-chart em { position: absolute; }
+.star-chart b {
+  top: 50%; left: 50%; width: 36%; transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #fff5cf, #f6c67e);
+}
+.star-chart em { right: 17%; top: 65%; width: 6%; }
 .sky-star { position: absolute; color: #e6d3af; font-size: 1.15rem; }
 .sky-star.one { left: 18%; top: 17%; }
 .sky-star.two { left: 56%; top: 16%; }
@@ -103,8 +110,9 @@ kbd {
 .mode-art {
   display: grid; place-items: center; flex: 0 0 clamp(3rem, 11vw, 7rem); aspect-ratio: 1;
   align-self: center; border: 1px solid #b59767; border-radius: 50%; color: #ffd59d;
-  background: radial-gradient(circle, #463959, #191b35); font-size: clamp(1.5rem, 5vw, 3.8rem);
+  background: radial-gradient(circle, #463959, #191b35);
 }
+.mode-art .star-spark { width: 48%; }
 .back { margin-top: 1.15rem; }
 
 .game {
@@ -151,7 +159,26 @@ canvas { display: block; width: 100%; height: auto; }
 .xp-block meter { margin-top: 3px; }
 .build { display: flex; gap: 4px; flex-wrap: wrap; }
 .build > span { border: 1px solid #655a79; border-radius: 0.22rem; background: #272640; padding: 2px 5px; white-space: nowrap; }
-.build b { color: var(--gold); }
+.upgrade-icon {
+  display: inline-block; width: 0.78em; aspect-ratio: 1; vertical-align: -0.04em;
+  color: var(--gold); background: currentColor;
+}
+.upgrade-icon[data-icon="comet"] {
+  clip-path: polygon(50% 0, 62% 36%, 100% 50%, 62% 64%, 50% 100%, 38% 64%, 0 50%, 38% 36%);
+}
+.upgrade-icon[data-icon="orbit"] {
+  background: radial-gradient(circle, currentColor 18%, transparent 24% 43%, currentColor 46% 56%, transparent 59%);
+}
+.upgrade-icon[data-icon="wick"] {
+  clip-path: polygon(51% 0, 83% 0, 64% 40%, 95% 40%, 31% 100%, 43% 56%, 15% 56%);
+}
+.upgrade-icon[data-icon="paws"] {
+  clip-path: polygon(0 22%, 42% 22%, 78% 50%, 42% 78%, 0 78%, 38% 50%);
+}
+.upgrade-icon[data-icon="magnet"] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.upgrade-icon[data-icon="heart"] {
+  clip-path: polygon(50% 91%, 7% 52%, 4% 25%, 16% 10%, 36% 10%, 50% 26%, 64% 10%, 84% 10%, 96% 25%, 93% 52%);
+}
 .build small { color: #e2c5fc; }
 
 .overlay {
@@ -172,7 +199,7 @@ canvas { display: block; width: 100%; height: auto; }
 }
 .upgrade-card:hover { background: #ffedc6; }
 .upgrade-card kbd { position: absolute; top: 0.65rem; right: 0.65rem; }
-.upgrade-symbol { font: 1.85rem/1 Georgia, serif; color: #663f76; }
+.upgrade-symbol { width: 1.7rem; color: #663f76; }
 .upgrade-card span:not(.upgrade-symbol), .upgrade-card small { font-size: 0.78rem; font-weight: 500; }
 .upgrade-card small { color: #644773; align-self: end; }
 .summary-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; width: min(100%, 29rem); }
