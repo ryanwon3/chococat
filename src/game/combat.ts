@@ -1,9 +1,10 @@
 import {
-  ARENA_HEIGHT, ARENA_WIDTH, COMET_DAMAGE, COMET_INTERVAL, COMET_RANGE, COMET_SPEED,
-  DASH_COOLDOWN, DASH_MULTIPLIER, DASH_TICKS, HIT_IMMUNITY, HOSTILE_CAP,
-  PLAYER_RADIUS, PLAYER_SPEED, TICKS_PER_SECOND,
+  ARENA_HEIGHT, ARENA_WIDTH, COMET_RANGE, COMET_SPEED, DASH_MULTIPLIER, DASH_TICKS,
+  HIT_IMMUNITY, HOSTILE_CAP, ORBIT_HIT_INTERVAL, ORBIT_PERIOD, ORBIT_RADIUS,
+  PLAYER_RADIUS, PLAYER_SPEED, TAU, TICKS_PER_SECOND,
 } from './config';
 import type { Point, RunInput, RunState, Target } from './types';
+import { combatStats } from './upgrades';
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -29,7 +30,7 @@ export function movePlayer(run: RunState, input: RunInput) {
   if (input.dashPressed && tick >= player.dashReadyAt) {
     player.dashDirection = player.facing;
     player.dashUntil = tick + DASH_TICKS;
-    player.dashReadyAt = tick + DASH_COOLDOWN;
+    player.dashReadyAt = tick + combatStats(run).dashCooldown;
   }
   const dashing = tick < player.dashUntil;
   const direction = dashing ? player.dashDirection : movement;
@@ -87,17 +88,40 @@ export function fireComet(run: RunState) {
     }
   }
   if (!nearest) return;
+  const { cometDamage, cometHits, cometInterval } = combatStats(run);
   const aim = best ? unit(nearest.x - player.x, nearest.y - player.y) : player.facing;
   const muzzle = Math.min(15, Math.sqrt(best));
   emitProjectile(run, true, player.x + aim.x * muzzle, player.y + aim.y * muzzle,
-    aim.x * COMET_SPEED, aim.y * COMET_SPEED, 3, COMET_DAMAGE);
-  player.cometReadyAt = tick + COMET_INTERVAL;
+    aim.x * COMET_SPEED, aim.y * COMET_SPEED, 3, cometDamage, cometHits);
+  player.cometReadyAt = tick + cometInterval;
 }
 
 function hurtEnemy(run: RunState, enemy: Target, damage: number) {
   const lost = Math.min(damage, enemy.hp);
   enemy.hp -= lost;
   run.stats.damageDealt += lost;
+}
+
+export function orbitPosition(run: RunState, index: number): Point {
+  const angle = TAU * (run.tick % ORBIT_PERIOD) / ORBIT_PERIOD + index * Math.PI;
+  return {
+    x: run.player.x + ORBIT_RADIUS * Math.cos(angle),
+    y: run.player.y + ORBIT_RADIUS * Math.sin(angle),
+  };
+}
+
+export function updateOrbit(run: RunState) {
+  const { orbitCount, orbitDamage } = combatStats(run);
+  for (let index = 0; index < orbitCount; index++) {
+    const lantern = orbitPosition(run, index);
+    for (const enemy of targets(run)) {
+      if (enemy.hp > 0 && run.tick >= enemy.orbitHitAt[index] + ORBIT_HIT_INTERVAL
+        && overlaps(lantern, enemy, enemy.radius + 10)) {
+        hurtEnemy(run, enemy, orbitDamage);
+        enemy.orbitHitAt[index] = run.tick;
+      }
+    }
+  }
 }
 
 export function updateProjectiles(run: RunState, friendly: boolean) {

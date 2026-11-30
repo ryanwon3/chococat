@@ -1,8 +1,9 @@
 import { ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HP, VERSION } from './config';
-import { fireComet, movePlayer, resolveContact, resolveDeaths, updateProjectiles } from './combat';
+import { fireComet, movePlayer, resolveContact, resolveDeaths, updateOrbit, updateProjectiles } from './combat';
 import { spawnScheduledBatch, updateEnemies } from './enemies';
 import { nextRandom } from './rng';
 import type { Outcome, RunInput, RunState } from './types';
+import { openDraft, updatePickups } from './upgrades';
 
 export function createRun(seed: number): RunState {
   return {
@@ -53,9 +54,14 @@ export function stepRun(run: RunState, input: RunInput) {
   movePlayer(run, input);
   updateEnemies(run);
   fireComet(run);
+  updateOrbit(run);
   updateProjectiles(run, true);
   updateProjectiles(run, false);
   resolveContact(run);
   resolveDeaths(run);
   if (run.player.hp <= 0) finish(run, 'defeat');
+  else {
+    updatePickups(run);
+    openDraft(run);
+  }
 }
