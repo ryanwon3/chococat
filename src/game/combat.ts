@@ -134,3 +134,14 @@ export function resolveContact(run: RunState) {
   }
 }
 
+export function resolveDeaths(run: RunState) {
+  run.enemies = run.enemies.filter(enemy => {
+    if (enemy.hp > 0) return true;
+    run.stats.regularKills++;
+    run.pickups.push({ kind: 'xp', x: enemy.x, y: enemy.y, value: enemy.xp, expiresAt: Infinity });
+    if (run.stats.regularKills % 12 === 0) {
+      run.pickups.push({ kind: 'heart', x: enemy.x, y: enemy.y, value: 20, expiresAt: run.tick + 1200 });
+    }
+    return false;
+  });
+}
