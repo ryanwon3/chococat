@@ -336,4 +336,17 @@ The temporary Phase 2 checkout expired before publication. This section records 
 
 The Phase 2 browser integration used the real account API, WebSocket, and PostgreSQL. It reloaded during an upgrade draft, confirmed the same 11-Star-Charm award after another reload, purchased rank 1 Familiar Vitality for 5 Charms, signed out and back in, reopened the result in Run History, and started the next Saved Solo run at 110 / 110 HP. The victory in that check used a server-only fixture near the end of the run. The existing guest browser regressions independently exercised complete victory and defeat runs.
 
-The server tests exercised case-insensitive account creation, separate password salts, origin checks, rate limits, session expiry and revocation, result rollback and repeat-safe payout, concurrent purchases, rank snapshot lifetime, and reconnect expiry. Railway deployment is pending.
+The server tests exercised case-insensitive account creation, separate password salts, origin checks, rate limits, session expiry and revocation, result rollback and repeat-safe payout, concurrent purchases, rank snapshot lifetime, and reconnect expiry.
+
+## Railway production smoke test
+
+On November 30, 2026 (U.S. Eastern time), Railway reported a successful deployment of `b33c75f` from the `phase-2-accounts` branch. The application serves the built client, API, and Saved Solo WebSocket on the same [public HTTPS origin](https://midnight-observatory-production.up.railway.app/). PostgreSQL runs on Railway's private network with a persistent volume.
+
+| Live check | Result |
+| --- | --- |
+| Home page, compiled JavaScript, `/healthz`, and `/api/health` | Passed |
+| Sign-up and secure session cookie attributes | Passed |
+| Saved Solo start, WebSocket reconnect, and abandoned result persisted with zero Star Charms | Passed |
+| Sign-out revokes the session; signing back in restores the result in Run History and confirms the same Workshop state | Passed |
+
+These production checks used the public HTTP and WebSocket endpoints and one disposable account. The browser game, victory rewards, and Workshop purchases were exercised by the Chromium tests above.
