@@ -123,9 +123,9 @@ test('reconnect restores the same draft, rejects invalid commands, and respects 
   expect(frames.at(-1)?.frame).toMatchObject({ tick: 0, draft: { id: 8 } });
   expect(parseRunMessage('{"kind":"input","seq":2,"moveX":2,"moveY":0,"dashPressed":false}')).toBeNull();
   service.command('run', wire, { kind: 'pick', seq: 1, draftId: 8, upgradeId: 'heart' });
-  expect(state.ranks.heart).toBe(0);
+  expect((state.expansion!.loadout.general.heart ?? 0)).toBe(0);
   service.command('run', fresh, { kind: 'pick', seq: 1, draftId: 8, upgradeId: 'heart' });
-  expect(state.ranks.heart).toBe(1);
+  expect((state.expansion!.loadout.general.heart ?? 0)).toBe(1);
   service.detach('run', fresh);
   now += 15_000;
   service.tick();

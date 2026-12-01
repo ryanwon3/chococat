@@ -1,12 +1,15 @@
+import type { BuildSummary, CardId, WeaponId } from './arsenal';
+import type { Expansion } from './expansion';
 import type { WorkshopRanks } from '../shared/workshop';
 
 export interface Point { x: number; y: number }
 export interface RunInput { moveX: number; moveY: number; dashPressed: boolean }
 export type RunStatus = 'playing' | 'paused' | 'draft' | 'ended';
 export type Outcome = 'victory' | 'defeat' | 'abandoned';
-export type UpgradeId = 'comet' | 'orbit' | 'wick' | 'paws' | 'magnet' | 'heart';
-export type Ranks = Record<UpgradeId, number>;
-export type RegularKind = 'mite' | 'beetle' | 'moth';
+export type LegacyUpgradeId = 'comet' | 'orbit' | 'wick' | 'paws' | 'magnet' | 'heart';
+export type UpgradeId = CardId;
+export type Ranks = Record<LegacyUpgradeId, number>;
+export type RegularKind = 'mite' | 'beetle' | 'moth' | 'spider' | 'owl' | 'guard' | 'warden' | 'bud' | 'droplet' | 'skater';
 
 export interface Player extends Point {
   hp: number;
@@ -17,6 +20,7 @@ export interface Player extends Point {
   dashReadyAt: number;
   immuneUntil: number;
   cometReadyAt: number;
+  movement?: Point;
 }
 
 export interface Target extends Point {
@@ -25,13 +29,19 @@ export interface Target extends Point {
   maxHp: number;
   radius: number;
   orbitHitAt: [number, number];
+  chilledUntil?: number;
+  rootedUntil?: number;
+  slowedUntil?: number;
+  mark?: { source: WeaponId; impactOnly: boolean; until: number };
+  lastWeapon?: WeaponId;
 }
 
 export interface EnemyAttack {
-  kind: 'beetleWindup' | 'beetleCharge' | 'mothWindup';
+  kind: 'beetleWindup' | 'beetleCharge' | 'mothWindup' | 'webWindup' | 'owlWindup' | 'guardWindup' | 'skaterWindup' | 'skaterDash';
   dx: number;
   dy: number;
   until: number;
+  target?: Point;
 }
 
 export interface Enemy extends Target {
@@ -41,6 +51,10 @@ export interface Enemy extends Target {
   nextAction: number;
   chargeLeft: number;
   attack: EnemyAttack | null;
+  front?: Point;
+  exposedUntil?: number;
+  wardTargets?: number[];
+  warded?: boolean;
 }
 
 export interface Keeper extends Target {
@@ -60,6 +74,14 @@ export interface Projectile extends Point {
   expiresAt: number;
   hitsLeft: number;
   hitIds: number[];
+  source?: WeaponId;
+  cast?: number;
+  secondary?: boolean;
+  bonus?: boolean;
+  bounces?: number;
+  bankGrows?: boolean;
+  canSplit?: boolean;
+  mark?: boolean;
 }
 
 export interface Pickup extends Point {
@@ -70,7 +92,9 @@ export interface Pickup extends Point {
 
 export interface Draft {
   id: number;
-  options: [UpgradeId, UpgradeId, UpgradeId];
+  options: UpgradeId[];
+  kind?: 'level' | 'pact' | 'replace';
+  replacing?: import('./arsenal').PactId;
 }
 
 export interface RunStats {
@@ -84,6 +108,7 @@ export interface RunSummary extends RunStats {
   tick: number;
   level: number;
   ranks: Readonly<Ranks>;
+  build?: BuildSummary;
 }
 
 export interface RunState {
@@ -109,4 +134,5 @@ export interface RunState {
   nextEnemyId: number;
   waveRng: number;
   draftRng: number;
+  expansion?: Expansion;
 }

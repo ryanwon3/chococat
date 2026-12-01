@@ -1,3 +1,4 @@
+import { pilotRun } from '../sim/pilot';
 import { expect, test, type Page } from '@playwright/test';
 
 async function startSolo(page: Page) {
@@ -207,62 +208,70 @@ test('a complete guest run reaches Defeat and reload clears the result', async (
   expect(await avatarDraws(page, 'arena')).toContain('313,313');
   await expect(page.getByText('This practice result is temporary.', { exact: false })).toBeVisible();
   expect(await avatarDraws(page, 'summary')).toEqual(['627,313']);
-  await expect(page.getByText('0:46', { exact: true })).toBeVisible();
-  await expect(page.getByText('Bosses defeated')).toBeVisible();
+  await expect(page.getByText('Time survived', { exact: true })).toBeVisible();
+  await expect(page.getByText('Bosses defeated', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Midnight Observatory' })).toBeVisible();
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });
 
-test('a full keyboard and mouse run defeats the Keeper and replays', async ({ page }, testInfo) => {
-  test.setTimeout(60_000);
+test('new weapon drafts show distinct options and add the selected slot', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 });
   await installRunClock(page, 56);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await traceAvatars(page);
   await startSolo(page);
   await advance(page, 1);
-
   const draft = page.getByRole('dialog', { name: 'Choose an upgrade' });
-  const picks = new Map([[1065, 1], [1873, 0], [3275, 2], [3806, 2],
-    [5235, 2], [5630, 1], [6670, 1]]);
-  let tick = 0;
-  while (tick < 7200) {
-    const key = ['KeyD', 'KeyS', 'KeyA', 'KeyW'][Math.floor(tick / 150) % 4];
-    const boundary = (Math.floor(tick / 150) + 1) * 150;
-    const nextPick = [...picks.keys()].find(at => at > tick) ?? Infinity;
-    const end = Math.min(boundary, nextPick, 7200);
-    await page.keyboard.down(key);
-    await advance(page, end - tick);
-    await page.keyboard.up(key);
-    tick = end;
-    const index = picks.get(tick);
-    if (index === undefined) continue;
-    await expect(draft.getByRole('button')).toHaveCount(3);
-    await expect(draft.getByRole('button').first()).toBeFocused();
-    if (index === 0) await draft.getByRole('button').first().click();
-    else await page.keyboard.press(String(index + 1));
-    await expect(draft).toBeHidden();
-    await advance(page, 1);
-  }
+  await page.keyboard.down('KeyD');
+  await advance(page, 95);
+  await page.keyboard.up('KeyD');
+  for (let i = 0; i < 40 && !await draft.isVisible(); i++) await advance(page, 240);
+  await expect(draft).toBeVisible();
+  await expect(draft.getByRole('button')).toHaveCount(3);
+  await expect(draft.getByText('New weapon · 1/5')).toHaveCount(2);
+  await expect(draft.getByRole('button').first()).toBeFocused();
+  const weapon = await draft.getByRole('button').first().locator('strong').textContent();
+  await draft.getByRole('button').first().click();
+  await expect(draft).toBeHidden();
+  await advance(page, 1);
+  await expect(page.getByLabel('Current upgrades')).toContainText(weapon!);
+  await expect(page.getByText('Empty weapon slot', { exact: true })).toHaveCount(1);
+});
 
-  await expect(page.getByLabel('Run clock')).toHaveText('2:00');
-  const bossHealth = page.getByRole('meter', { name: 'Orrery Keeper health' });
-  await expect(bossHealth).toBeVisible();
-  await expect(bossHealth).toHaveAttribute('max', '432');
-  await advance(page, 65);
-  await testInfo.attach('Keeper attack preview', { body: await page.screenshot(), contentType: 'image/png' });
-  await advance(page, 499);
-  await expect(page.getByRole('heading', { name: 'Victory' })).toBeVisible();
-  await advance(page, 40);
-  expect(await avatarDraws(page, 'summary')).toEqual(['940,0', '940,313', '940,0']);
-  await expect(page.getByText('2:09')).toBeVisible();
-  await expect(page.getByText('Final build · Level 8')).toBeVisible();
-  await expect(page.getByText('152', { exact: true })).toBeVisible();
-  await expect(page.getByText('4220', { exact: true })).toBeVisible();
+test('a seeded Frost and Impact run clears the full observatory and can replay', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await installRunClock(page, 82);
+  const { run, actions } = pilotRun(82, 'frost', true);
+  expect(run.summary?.outcome).toBe('victory');
+  await startSolo(page);
+  await advance(page, 1);
+  for (let offset = 0; offset < actions.length; offset += 160) {
+    await page.evaluate(sequence => {
+      const frame = (window as TestWindow).advanceFrames!;
+      const emit = (type: 'keydown' | 'keyup', code: string, key = '') =>
+        window.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true }));
+      for (const action of sequence) {
+        if ('pick' in action) {
+          emit('keydown', 'Digit' + action.pick, String(action.pick));
+          frame(1);
+          continue;
+        }
+        const { moveX, moveY, dashPressed } = action.motion;
+        const held = [moveX > 0 ? 'KeyD' : moveX < 0 ? 'KeyA' : '',
+          moveY > 0 ? 'KeyS' : moveY < 0 ? 'KeyW' : '', dashPressed ? 'Space' : ''].filter(Boolean);
+        for (const code of held) emit('keydown', code);
+        frame(action.frames);
+        for (const code of held) emit('keyup', code);
+      }
+    }, actions.slice(offset, offset + 160));
+  }
+  await expect(page.getByRole('heading', { name: 'Victory', exact: true })).toBeVisible();
+  await expect(page.getByText('Ink Moon', { exact: true })).toBeVisible();
+  const performance = page.getByRole('list', { name: 'Weapon performance' });
+  await expect(performance).toContainText('Frost Chime');
+  await expect(performance).toContainText('Starfall Needle');
+  await expect(page.getByText('Minibosses defeated', { exact: true }).locator('..')).toContainText('3');
   await page.getByRole('button', { name: 'Play Again' }).click();
-  await expect(page.getByText('100 / 100 HP')).toBeVisible();
   await expect(page.getByLabel('Run clock')).toHaveText('0:00');
-  await expect(page.getByText('Level 1')).toBeVisible();
-  await expect(page.getByRole('meter', { name: 'Stardust XP' })).toHaveAttribute('value', '0');
+  await expect(page.getByText('Empty weapon slot', { exact: true })).toHaveCount(2);
 });

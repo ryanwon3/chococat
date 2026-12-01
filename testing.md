@@ -356,3 +356,21 @@ These production checks used the public HTTP and WebSocket endpoints and one dis
 A Chromium test used a disposable account on the live Railway build (`b33c75f`). It played a full Saved Solo run to a natural defeat at 0:44 and received 1 Star Charm. After reloading, the Run History entry opened the same saved summary. A full signed-in Solo Practice run ended at 0:47 and left Run History unchanged. The previous mode picker focused Solo Practice for signed-in players.
 
 The mode picker now puts Saved Solo first for signed-in players and describes where its results go. The Practice summary states that the result is temporary. The production build, all 26 simulation tests, and all 9 Solo Chromium tests passed, including the signed-in focus and Practice summary checks.
+
+## Combat expansion verification
+
+The new ruleset runs in Solo Practice and in server-authoritative Saved Solo. The production TypeScript and Vite build passed. Server type checking passed. The suite passed 36 simulation tests, 3 PostgreSQL integration tests, and 12 Chromium tests.
+
+Browser checks include a full seeded victory against the Ink Moon after three miniboss encounters, a natural defeat, a keyboard and mouse draft, and a replay that starts with an empty build. The Saved Solo test reloaded during a Pact draft, compared the offered cards, completed the run, reloaded the saved reward, purchased a Workshop rank, and reopened the result from Run History.
+
+### First balance pass
+
+The test pilot uses normal movement, dash, and draft inputs without altering combat state. Three different loadouts cleared seed 82.
+
+| Strategy | Time | Level-up picks | Main weapons |
+| --- | --- | --- | --- |
+| Frost and impact | About 7:49 | 17 | Frost Chime, Starfall Needle |
+| Mines and knockback | About 8:21 | 18 | Ink Mine, Tuning Fork |
+| Caster hunter | About 8:20 | 17 | Moth Familiar, Guided Comet Thread |
+
+The first draft came by 0:25. Earlier runs reached 37–40 normal picks, so later enemy drops were reduced to leave room for meaningful choices. The five-seed exploratory pass did not produce a close-range win with the scripted pilot. That playstyle and Pact take rates are still open for human playtesting.

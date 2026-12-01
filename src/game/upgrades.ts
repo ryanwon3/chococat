@@ -1,10 +1,12 @@
 import { COMET_DAMAGE, COMET_INTERVAL, DASH_COOLDOWN, PLAYER_RADIUS } from './config';
 import { nextRandom } from './rng';
-import type { Draft, RunState, UpgradeId } from './types';
+import type { Draft, LegacyUpgradeId, RunState, UpgradeId } from './types';
+import { generalAmount, hasPact } from './arsenal';
+import { chooseExpanded, openExpandedDraft } from './expanded-drafts';
 
-export const UPGRADE_IDS: readonly UpgradeId[] = ['comet', 'orbit', 'wick', 'paws', 'magnet', 'heart'];
+export const UPGRADE_IDS: readonly LegacyUpgradeId[] = ['comet', 'orbit', 'wick', 'paws', 'magnet', 'heart'];
 
-export const UPGRADES: Record<UpgradeId, { name: string; description: string }> = {
+export const UPGRADES: Record<LegacyUpgradeId, { name: string; description: string }> = {
   comet: { name: 'Comet Thread', description: '+4 projectile damage per rank. Pierce more enemies at ranks 2 and 4.' },
   orbit: { name: 'Lantern Orbit', description: 'An orbiting lantern burns nearby enemies. Add a second lantern at rank 3.' },
   wick: { name: 'Quick Wick', description: 'Comet Thread fires more often. At the speed cap, extra ranks add damage.' },
@@ -13,8 +15,19 @@ export const UPGRADES: Record<UpgradeId, { name: string; description: string }> 
   heart: { name: 'Sturdy Heart', description: '+10 max HP and heal 10 HP.' },
 };
 
-export function combatStats(run: Pick<RunState, 'ranks' | 'workshopRanks'>) {
+export function combatStats(run: Pick<RunState, 'ranks' | 'workshopRanks'> & { expansion?: { loadout: NonNullable<RunState['expansion']>['loadout'] } }) {
   const { comet, orbit, wick, paws, magnet } = run.ranks;
+  const loadout = run.expansion?.loadout;
+  if (loadout) {
+    const lantern = loadout.weapons.find(weapon => weapon.id === 'orbit');
+    return {
+      cometDamage: COMET_DAMAGE, cometInterval: COMET_INTERVAL, cometHits: 1,
+      dashCooldown: Math.ceil(DASH_COOLDOWN * (1 - .06 * run.workshopRanks.practice)
+        * (hasPact(loadout, 'orrery') ? 1.3 : 1) / (1 + generalAmount(loadout, 'paws'))),
+      orbitCount: lantern ? (lantern.branch === 'a' ? 2 : 1) : 0, orbitDamage: 9,
+      pickupRadius: (48 + 8 * run.workshopRanks.reach + generalAmount(loadout, 'magnet')) * (hasPact(loadout, 'night') ? .7 : 1),
+    };
+  }
   const wickMultiplier = Math.max(0.35, 1 / (1 + 0.12 * wick));
   const wickCapRank = Math.ceil((1 / 0.35 - 1) / 0.12);
   return {
@@ -28,8 +41,8 @@ export function combatStats(run: Pick<RunState, 'ranks' | 'workshopRanks'>) {
   };
 }
 
-export function xpForLevel(level: number): number {
-  return 6 + 4 * (level - 1);
+export function xpForLevel(level: number, expanded = false): number {
+  return 6 + (expanded ? 3 : 4) * (level - 1);
 }
 
 export function updatePickups(run: RunState) {
@@ -43,7 +56,7 @@ export function updatePickups(run: RunState) {
     const distance = Math.hypot(dx, dy);
     if (pickup.kind === 'heart') {
       if (distance > PLAYER_RADIUS + 7 || player.hp === player.maxHp) return true;
-      player.hp = Math.min(player.maxHp, player.hp + pickup.value);
+      player.hp = Math.min(player.maxHp, player.hp + pickup.value * (run.expansion && hasPact(run.expansion.loadout, 'winter') ? .5 : 1));
       return false;
     }
     if (distance > radius) return true;
@@ -53,8 +66,8 @@ export function updatePickups(run: RunState) {
       return true;
     }
     run.xp += pickup.value;
-    while (run.xp >= xpForLevel(run.level)) {
-      run.xp -= xpForLevel(run.level);
+    while (run.xp >= xpForLevel(run.level, Boolean(run.expansion))) {
+      run.xp -= xpForLevel(run.level, Boolean(run.expansion));
       run.level++;
       run.queuedDrafts++;
     }
@@ -63,6 +76,7 @@ export function updatePickups(run: RunState) {
 }
 
 export function openDraft(run: RunState) {
+  if (run.expansion) { openExpandedDraft(run); return; }
   if (run.status !== 'playing' || run.queuedDrafts === 0) return;
   const deck = [...UPGRADE_IDS];
   const draw = () => {
@@ -78,7 +92,10 @@ export function openDraft(run: RunState) {
 
 export function chooseUpgrade(run: RunState, draftId: number, upgradeId: UpgradeId): boolean {
   if (run.status !== 'draft' || run.draft?.id !== draftId || !run.draft.options.includes(upgradeId)) return false;
-  run.ranks[upgradeId]++;
+  if (run.expansion) { chooseExpanded(run, upgradeId); return true; }
+  const legacy = upgradeId as LegacyUpgradeId;
+  if (!UPGRADE_IDS.includes(legacy)) return false;
+  run.ranks[legacy]++;
   if (upgradeId === 'heart') {
     run.player.maxHp += 10;
     run.player.hp += 10;

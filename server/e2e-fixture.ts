@@ -1,6 +1,7 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { createRun } from '../src/game/run';
-import { enterKeeper } from '../src/game/keeper';
+import { enterEncounter } from '../src/game/encounters';
+import { openDraft } from '../src/game/upgrades';
 import { createApp } from './app';
 import { createStore } from './store';
 import { testDatabase } from './test-db';
@@ -12,11 +13,15 @@ const app = createApp({ pool: db.pool, origin: 'http://127.0.0.1:5173',
     const run = createRun(56, ranks);
     if (!ranks?.vitality) {
       run.tick = 185 * 60 - 1;
-      enterKeeper(run);
-      run.keeper!.x += 80;
-      run.keeper!.hp = 1;
-      run.status = 'draft';
-      run.draft = { id: 1, options: ['comet', 'orbit', 'heart'] };
+      enterEncounter(run, 'moon');
+      run.expansion!.encounter!.split = true;
+      run.expansion!.nextMajor = 6;
+      const target = run.expansion!.encounter!.parts[0];
+      target.x = run.player.x + 35;
+      target.y = run.player.y;
+      target.hp = 1;
+      run.expansion!.pactDue = true;
+      openDraft(run);
     }
     return run;
   },

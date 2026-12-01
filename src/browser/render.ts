@@ -3,8 +3,10 @@ import {
   ARENA_HEIGHT, ARENA_WIDTH, KEEPER_GAP_SIZE, KEEPER_SLOTS, KEEPER_TICK,
   TAU, TICKS_PER_SECOND,
 } from '../game/config';
+import { expandedOrbitPosition } from '../game/expanded-weapons';
+import { MAJOR_NAMES } from '../game/expansion';
 import { orbitPosition } from '../game/combat';
-import type { Enemy, Keeper, Projectile, RunState } from '../game/types';
+import type { Enemy, Keeper, Projectile } from '../game/types';
 import { combatStats } from '../game/upgrades';
 import { arenaAvatarPose, drawAvatar, PLAYER_AVATAR, reducedMotion } from './avatar';
 
@@ -168,7 +170,7 @@ function drawKeeper(ctx: Canvas, keeper: Keeper, tick: number) {
     x, y + 15, x - 6, y + 5, x - 15, y, x - 6, y - 5], '#fff0b3');
 }
 
-function drawEnemy(ctx: Canvas, enemy: Enemy) {
+function drawEnemy(ctx: Canvas, enemy: Enemy, tick: number) {
   const { x, y } = enemy;
   if (enemy.kind === 'mite') {
     polygon(ctx, [x - 9, y + 4, x - 8, y - 6, x - 1, y - 10, x + 6, y - 7,
@@ -179,12 +181,40 @@ function drawEnemy(ctx: Canvas, enemy: Enemy) {
     circle(ctx, x, y, 13, '#ad684f', '#ffe0ac');
     circle(ctx, x, y, 8, '#4c304b', '#e4a96a');
     polygon(ctx, [x - 4, y - 2, x + 5, y - 2, x + 1, y + 4], '#ffcb82');
-  } else {
+  } else if (enemy.kind === 'moth') {
     if (enemy.attack) circle(ctx, x, y, 21, '#ff657744', '#ffa5a9');
     polygon(ctx, [x, y + 7, x - 15, y - 7, x - 11, y - 11, x, y - 3,
       x + 11, y - 11, x + 15, y - 7], '#a477ba', '#ffd3ff');
     circle(ctx, x, y + 2, 5, enemy.attack ? '#ffb7a2' : '#ffe2a9', '#3a2849');
+  } else {
+    const palette = { spider: '#a68be1', owl: '#c9c3ff', guard: '#d99d56', warden: '#62d8be',
+      bud: '#a77bc4', droplet: '#a77bc4', skater: '#e68abf' };
+    const color = palette[enemy.kind];
+    const radius = enemy.radius;
+    if (enemy.kind === 'guard' && enemy.front && (enemy.exposedUntil ?? 0) <= tick) {
+      const angle = Math.atan2(enemy.front.y, enemy.front.x);
+      ctx.beginPath();
+      ctx.arc(x, y, radius + 6, angle - 1, angle + 1);
+      ctx.strokeStyle = '#ffe8ab';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    const sides = enemy.kind === 'owl' || enemy.kind === 'skater' ? 4 : enemy.kind === 'spider' ? 8 : 6;
+    const points: number[] = [];
+    for (let i = 0; i < sides; i++) {
+      const angle = -Math.PI / 2 + TAU * i / sides;
+      points.push(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+    }
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = enemy.kind === 'droplet' && tick < enemy.nextAction ? .48 : 1;
+    polygon(ctx, points, '#352644', color);
+    circle(ctx, x, y, Math.max(2, radius * .28), color);
+    ctx.globalAlpha = 1;
   }
+  if ((enemy.chilledUntil ?? 0) > tick || (enemy.rootedUntil ?? 0) > tick) {
+    circle(ctx, x, y, enemy.radius + 3, '#72d8ff25', '#9de9ff');
+  }
+  if ((enemy.mark?.until ?? 0) > tick) circle(ctx, x, y - enemy.radius - 7, 3, '#fff5a0');
 }
 
 function drawShot(ctx: Canvas, shot: Projectile) {
@@ -196,14 +226,14 @@ function drawShot(ctx: Canvas, shot: Projectile) {
     return;
   }
   ctx.lineWidth = 3;
-  ctx.strokeStyle = '#ffc76a';
+  ctx.strokeStyle = shot.source === 'prism' ? '#dfa6ff' : '#ffc76a';
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(x - vx * 0.023, y - vy * 0.023);
   ctx.lineTo(x, y);
   ctx.stroke();
   ctx.lineCap = 'butt';
-  circle(ctx, x, y, 2, '#fff2cc');
+  circle(ctx, x, y, shot.source === 'prism' ? shot.radius : 2, '#fff2cc');
 }
 
 function drawPlayer(ctx: Canvas, run: RunFrame, walkStartedAt: number | null) {
@@ -232,6 +262,102 @@ function drawPlayer(ctx: Canvas, run: RunFrame, walkStartedAt: number | null) {
   ctx.fillText('P1', x, y > ARENA_HEIGHT - 35 ? y - 21 : y + 29);
 }
 
+function warningLine(ctx: Canvas, x: number, y: number, angle: number, length: number, active: boolean, width: number) {
+  ctx.save();
+  ctx.strokeStyle = active ? '#ff778caa' : '#ff9b82bd';
+  ctx.lineWidth = active ? width : 2;
+  if (!active) ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHazards(ctx: Canvas, run: RunFrame) {
+  const expansion = run.expansion;
+  if (!expansion) return;
+  const { tick } = run;
+  const { encounter, areas, flashes } = expansion;
+  for (const cue of encounter?.cues ?? []) {
+    const active = tick >= cue.starts;
+    if (cue.kind === 'beam' && !active) {
+      warningLine(ctx, cue.from.x, cue.from.y, cue.angle, 1100, false, 1);
+      warningLine(ctx, cue.from.x, cue.from.y, cue.angle + 1.6, 1100, false, 1);
+    }
+    const angle = cue.angle + (cue.kind === 'beam' && active ? 1.6 * (tick - cue.starts) / (cue.ends - cue.starts) : 0);
+    const length = cue.kind === 'thread' ? 298 : cue.kind === 'charge' ? 305 : cue.kind === 'beam' ? 1100 : 135;
+    warningLine(ctx, cue.from.x, cue.from.y, angle, length, active && cue.kind !== 'volley', cue.kind === 'beam' ? 31 : 19);
+  }
+  for (const enemy of run.enemies) {
+    const attack = enemy.attack;
+    if (attack?.kind === 'webWindup' && attack.target) circle(ctx, attack.target.x, attack.target.y, 40, '#fa789348', '#ffa5a9');
+    if (attack?.kind === 'guardWindup') circle(ctx, enemy.x, enemy.y, 58, '#fa789337', '#ffa5a9');
+    if (attack?.kind === 'owlWindup' || attack?.kind === 'skaterWindup') {
+      warningLine(ctx, enemy.x, enemy.y, Math.atan2(attack.dy, attack.dx), attack.kind === 'owlWindup' ? 360 : 108, false, 3);
+    }
+    if (enemy.wardTargets?.length) {
+      ctx.strokeStyle = '#62d8be80';
+      ctx.lineWidth = 2;
+      for (const targetId of enemy.wardTargets) {
+        const target = run.enemies.find(candidate => candidate.id === targetId);
+        if (!target) continue;
+        ctx.beginPath(); ctx.moveTo(enemy.x, enemy.y); ctx.lineTo(target.x, target.y); ctx.stroke();
+      }
+    }
+  }
+  for (const area of areas) {
+    if (!area.radius) continue;
+    const live = tick >= area.start;
+    if (area.kind === 'mine') {
+      circle(ctx, area.x, area.y, 13, live ? '#6c3f86' : '#352649', '#efabff');
+      circle(ctx, area.x, area.y, 4, live ? '#f5b9ff' : '#8f71a9');
+    } else {
+      const color = area.kind === 'web' ? '#e8afd8' : area.kind === 'ring' ? '#83dbfa'
+        : area.kind === 'ink' ? '#b780eb' : '#ffd483';
+      const radius = area.kind === 'ring' ? area.radius * Math.max(.03, (tick - area.start + 1) / (area.end - area.start)) : area.radius;
+      circle(ctx, area.x, area.y, radius, color + (live ? '23' : '12'), color + '92');
+    }
+  }
+  for (const effect of flashes) {
+    const color = effect.kind === 'frost' ? '#8ce3ff' : effect.kind === 'moth' ? '#c5a3ff' : '#ffdb8f';
+    if (effect.kind === 'fork' && effect.angle !== undefined) {
+      ctx.beginPath(); ctx.moveTo(effect.x, effect.y);
+      ctx.arc(effect.x, effect.y, effect.radius, effect.angle - .9, effect.angle + .9); ctx.closePath();
+      ctx.fillStyle = color + '26'; ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+    } else circle(ctx, effect.x, effect.y, effect.radius, color + '26', color + 'a0');
+  }
+}
+
+function drawEncounter(ctx: Canvas, run: RunFrame) {
+  const encounter = run.expansion?.encounter;
+  if (!encounter) return;
+  const palette = { crab: '#ffbc7e', keeper: '#ffe1a7', astronomer: '#f6b4e9',
+    telescope: '#a5e7ff', twins: '#fbb775', moon: '#d9bcff' };
+  const color = palette[encounter.kind];
+  for (const part of encounter.parts) {
+    const { x, y, radius } = part;
+    const active = part.exposedUntil > run.tick;
+    const sides = part.role === 'anchor' ? 4 : encounter.kind === 'crab' ? 6 : encounter.kind === 'telescope' ? 4 : 12;
+    const shape: number[] = [];
+    for (let i = 0; i < sides; i++) {
+      const angle = -Math.PI * .5 + TAU * i / sides;
+      shape.push(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+    }
+    polygon(ctx, shape, active ? '#846281' : '#34284d', color);
+    circle(ctx, x, y, radius * .42, color, '#392744');
+    if (active) circle(ctx, x, y, radius + 6, '#50eac229', '#aefbdf');
+  }
+  if (run.tick - encounter.start < 120) {
+    ctx.fillStyle = '#171930ed';
+    ctx.fillRect(326, 51, 308, 32);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 15px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText(MAJOR_NAMES[encounter.kind].toUpperCase(), 480, 72);
+  }
+}
+
 export function renderRun(ctx: Canvas, run: RunFrame, walkStartedAt: number | null) {
   if (!backdrop) {
     backdrop = document.createElement('canvas');
@@ -242,6 +368,7 @@ export function renderRun(ctx: Canvas, run: RunFrame, walkStartedAt: number | nu
   ctx.drawImage(backdrop, 0, 0);
   if (run.keeper) keeperWarning(ctx, run.keeper);
   for (const enemy of run.enemies) beetleWarning(ctx, enemy);
+  drawHazards(ctx, run);
   ctx.lineWidth = 1;
   for (const pickup of run.pickups) {
     const { x, y } = pickup;
@@ -258,17 +385,19 @@ export function renderRun(ctx: Canvas, run: RunFrame, walkStartedAt: number | nu
       ctx.stroke();
     }
   }
-  for (const enemy of run.enemies) drawEnemy(ctx, enemy);
+  for (const enemy of run.enemies) drawEnemy(ctx, enemy, run.tick);
   if (run.keeper) drawKeeper(ctx, run.keeper, run.tick);
+  drawEncounter(ctx, run);
   for (const shot of run.projectiles) drawShot(ctx, shot);
   const { orbitCount } = combatStats(run);
   for (let index = 0; index < orbitCount; index++) {
-    const { x, y } = orbitPosition(run, index);
+    const lantern = run.expansion?.loadout.weapons.find(weapon => weapon.id === 'orbit');
+    const { x, y } = lantern ? expandedOrbitPosition(run.player, run.tick, lantern.branch, index) : orbitPosition(run, index);
     circle(ctx, x, y, 8, '#ffc76a', '#5c3d4a');
     circle(ctx, x, y, 4, '#fff2b2');
   }
   drawPlayer(ctx, run, walkStartedAt);
-  if (run.keeper && run.tick < KEEPER_TICK + 2 * TICKS_PER_SECOND) {
+  if (!run.expansion && run.keeper && run.tick < KEEPER_TICK + 2 * TICKS_PER_SECOND) {
     ctx.fillStyle = '#171930ed';
     ctx.fillRect(333, 51, 294, 32);
     ctx.fillStyle = '#ffe2a4';

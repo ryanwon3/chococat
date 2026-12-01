@@ -1,3 +1,6 @@
+import { GENERAL_IDS, GENERALS, PACTS, WEAPONS, type Loadout } from '../game/arsenal';
+import { describeCard } from '../game/expanded-drafts';
+import { MAJOR_NAMES } from '../game/expansion';
 import { TICKS_PER_SECOND, waveNumber } from '../game/config';
 import type { RunFrame } from '../shared/saved-solo';
 import type { Draft, Ranks, RunSummary, UpgradeId } from '../game/types';
@@ -34,7 +37,7 @@ export interface UiView {
   canvas(): HTMLCanvasElement | undefined;
   updateHud(run: RunFrame): void;
   showPause(): void;
-  showDraft(draft: Draft, ranks: Ranks): void;
+  showDraft(draft: Draft, ranks: Ranks, loadout?: Loadout): void;
   showSummary(summary: RunSummary, saved?: boolean): void;
   renderSummaryAvatar(timestamp: number): void;
 }
@@ -57,6 +60,15 @@ function buildLine(ranks: Readonly<Ranks>, initial: boolean): string {
   return UPGRADE_IDS.filter(id => ranks[id] > 0 || (initial && id === 'comet'))
     .map(id => `<span><b class="upgrade-icon" data-icon="${id}" aria-hidden="true"></b> ${UPGRADES[id].name}
       ${ranks[id] ? `<small>R${ranks[id]}</small>` : ''}</span>`).join('');
+}
+
+function loadoutLine(loadout: Loadout, showEmpty = true): string {
+  const weapons = loadout.weapons.map(({ id, rank, branch }) =>
+    `<span class="weapon-slot"><b class="upgrade-icon" data-icon="${id}" aria-hidden="true"></b>${WEAPONS[id].name} <small>R${rank}${branch ? ' · ' + WEAPONS[id].branches[branch][0] : ''}</small></span>`);
+  if (showEmpty) while (weapons.length < 3) weapons.push('<span class="empty-slot">Empty weapon slot</span>');
+  const power = GENERAL_IDS.filter(id => loadout.general[id]).map(id => `<span>${GENERALS[id].name} <small>R${loadout.general[id]}</small></span>`);
+  const pacts = loadout.pacts.map(id => `<span class="pact-chip" title="${PACTS[id].upside} · ${PACTS[id].downside}">${PACTS[id].name}</span>`);
+  return [...weapons, ...power, ...pacts].join('');
 }
 
 function setText(node: HTMLElement, value: string) {
@@ -111,7 +123,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
   function showModeSelect() {
     const practice = `<div class="mode-card">
       <div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
-      <div><h2>Solo Practice</h2><p>Practice dodging waves and fighting the Orrery Keeper. Results are temporary.</p>
+      <div><h2>Solo Practice</h2><p>Practice against the observatory’s waves and bosses. Results are temporary.</p>
         <button class="primary" data-solo>Solo Practice</button></div>
     </div>`;
     const saved = `<div class="mode-card">
@@ -141,7 +153,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
       health: query<HTMLMeterElement>('[data-health]'), hp: query<HTMLElement>('[data-hp]'),
       dash: query<HTMLElement>('[data-dash]'), level: query<HTMLElement>('[data-level]'),
       xp: query<HTMLMeterElement>('[data-xp]'), build: query<HTMLElement>('[data-build]'),
-      boss: query<HTMLElement>('[data-boss]'), bossHealth: query<HTMLMeterElement>('[data-boss-health]'),
+      boss: query<HTMLElement>('[data-boss]'), bossHealth: query<HTMLMeterElement>('[data-boss-health]'), bossName: query<HTMLElement>('[data-boss-name]'),
       dialog: query<HTMLDialogElement>('dialog'), lastBuild: '',
     };
   }
@@ -167,7 +179,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
         </div>
         <button class="quiet" data-pause>Pause</button>
         <div class="boss-hud" data-boss hidden>
-          <span>Orrery Keeper</span>
+          <span data-boss-name>Orrery Keeper</span>
           <meter aria-label="Orrery Keeper health" data-boss-health min="0" max="1" value="1"></meter>
         </div>
       </header>
@@ -200,14 +212,19 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
     setText(view.clock, formatTime(run.tick));
     setText(view.wave, `Wave ${waveNumber(run.tick)}`);
     setText(view.level, `Level ${run.level}`);
-    view.xp.max = xpForLevel(run.level);
+    view.xp.max = xpForLevel(run.level, Boolean(run.expansion));
     view.xp.value = run.xp;
-    view.boss.hidden = run.keeper === null;
-    if (run.keeper) {
-      view.bossHealth.max = run.keeper.maxHp;
-      view.bossHealth.value = run.keeper.hp;
+    const encounter = run.expansion?.encounter;
+    const health = run.keeper ? [run.keeper] : encounter?.parts.filter(body => body.role !== 'anchor');
+    view.boss.hidden = !health?.length;
+    if (health?.length) {
+      const name = encounter ? MAJOR_NAMES[encounter.kind] : 'Orrery Keeper';
+      setText(view.bossName, name);
+      view.bossHealth.setAttribute('aria-label', name + ' health');
+      view.bossHealth.max = health.reduce((total, target) => total + target.maxHp, 0);
+      view.bossHealth.value = health.reduce((total, target) => total + target.hp, 0);
     }
-    const build = buildLine(run.ranks, true);
+    const build = run.expansion ? loadoutLine(run.expansion.loadout) : buildLine(run.ranks, true);
     if (build !== view.lastBuild) {
       view.lastBuild = build;
       view.build.innerHTML = build;
@@ -244,17 +261,25 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
     button('[data-leave]', showLeaveConfirmation);
   }
 
-  function showDraft(draft: Draft, ranks: Ranks) {
-    const dialog = openOverlay(`<p class="series">Stardust upgrade</p>
-      <h2 id="overlay-title">Choose an upgrade</h2>
-      <div class="draft-cards">${draft.options.map((id, index) => `
-        <button class="upgrade-card" data-option="${index}">
-          <kbd>${index + 1}</kbd>
-          <span class="upgrade-symbol upgrade-icon" data-icon="${id}" aria-hidden="true"></span>
-          <strong>${UPGRADES[id].name}</strong>
-          <span>${UPGRADES[id].description}</span>
-          <small>Rank ${ranks[id]} → ${ranks[id] + 1}</small>
-        </button>`).join('')}</div>`, 'draft');
+  function showDraft(draft: Draft, ranks: Ranks, loadout?: Loadout) {
+    const special = draft.kind === 'pact' || draft.kind === 'replace';
+    const title = draft.kind === 'replace' ? 'Choose a Pact to replace' : special ? 'Choose a Pact' : 'Choose an upgrade';
+    const cards = draft.options.map((id, index) => {
+      const old = id as keyof Ranks;
+      const card = loadout ? describeCard(id, loadout, draft.replacing) : {
+        name: UPGRADES[old].name, category: `Rank ${ranks[old]} → ${ranks[old] + 1}`, description: UPGRADES[old].description,
+      };
+      return `<button class="upgrade-card${special ? ' pact-card' : ''}" data-option="${index}">
+        <kbd>${index + 1}</kbd>
+        <strong>${card.name}</strong>
+        <small>${card.category}</small>
+        <span>${card.description}</span>
+        ${'drawback' in card && card.drawback ? `<span class="pact-drawback">${card.drawback}</span>` : ''}
+      </button>`;
+    }).join('');
+    const dialog = openOverlay(`<p class="series">${special ? 'Miniboss reward' : 'Stardust upgrade'}</p>
+      <h2 id="overlay-title">${title}</h2>
+      <div class="draft-cards${special ? ' pact-grid' : ''}">${cards}</div>`, 'draft');
     draft.options.forEach((id, index) => {
       button(`[data-option="${index}"]`, () => actions.onPick(draft.id, id));
     });
@@ -264,6 +289,11 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
   function showSummary(summary: RunSummary, saved?: boolean) {
     runView = null;
     const title = { victory: 'Victory', defeat: 'Defeat', abandoned: 'Abandoned' }[summary.outcome];
+    const build = summary.build;
+    const damage = build?.weapons.map(({ id }) => {
+      const stats = build.damageByWeapon[id] ?? { damage: 0, kills: 0 };
+      return `<li><span>${WEAPONS[id].name}</span><span>${Math.round(stats.damage)} damage · ${stats.kills} kills</span></li>`;
+    }).join('');
     root.innerHTML = `<section class="menu summary-screen">
       ${sky}
       <div class="menu-content">
@@ -276,10 +306,14 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
           <div><dt>Time survived</dt><dd>${formatTime(summary.tick)}</dd></div>
           <div><dt>Enemies defeated</dt><dd>${summary.regularKills}</dd></div>
           <div><dt>Bosses defeated</dt><dd>${summary.bossKills}</dd></div>
-          <div><dt>Damage dealt</dt><dd>${summary.damageDealt}</dd></div>
+          <div><dt>Damage dealt</dt><dd>${Math.round(summary.damageDealt)}</dd></div>
+          ${build ? `<div><dt>Minibosses defeated</dt><dd>${build.minibossKills}</dd></div>
+          ${build.farthestEncounter && Object.values(MAJOR_NAMES).includes(build.farthestEncounter) ?
+            `<div><dt>Farthest encounter</dt><dd>${build.farthestEncounter}</dd></div>` : ''}` : ''}
         </dl>
         <div class="final-build"><h2>Final build · Level ${summary.level}</h2>
-          <div class="build">${buildLine(summary.ranks, true)}</div></div>
+          <div class="build">${build ? loadoutLine(build, false) : buildLine(summary.ranks, true)}</div>
+          ${damage ? `<ul class="weapon-damage" aria-label="Weapon performance">${damage}</ul>` : ''}</div>
         ${saved ? '<p class="account-balance" role="status" data-award>Saving result…</p><p data-balance-after></p>' :
           '<p class="small">This practice result is temporary. Choose Saved Solo to add runs to Run History.</p>'}
         <div class="actions"><button class="primary" data-again ${saved ? 'disabled' : ''}>Play Again</button>

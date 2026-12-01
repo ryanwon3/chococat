@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createRun } from '../../src/game/run';
+import { createPrototypeRun as createRun } from '../../src/game/run';
 import { chooseUpgrade, combatStats, openDraft, UPGRADE_IDS, updatePickups } from '../../src/game/upgrades';
 import { ticks } from './fixture';
 
@@ -31,7 +31,7 @@ test('offer_contains_three_distinct_replayable_cards', () => {
   for (let id = 1; id <= 3; id++) {
     const options = first.draft!.options;
     expect(new Set(options).size).toBe(3);
-    expect(options.every(card => UPGRADE_IDS.includes(card))).toBe(true);
+    expect(options.every(card => UPGRADE_IDS.some(id => id === card))).toBe(true);
     expect(second.draft?.options).toEqual(options);
     chooseUpgrade(first, id, options[0]);
     chooseUpgrade(second, id, options[2]);
@@ -46,7 +46,7 @@ test('stale_or_double_choice_cannot_apply_twice', () => {
   expect(chooseUpgrade(run, id, unavailable)).toBe(false);
   expect(chooseUpgrade(run, id, options[0])).toBe(true);
   expect(chooseUpgrade(run, id, options[0])).toBe(false);
-  expect(run.ranks[options[0]]).toBe(1);
+  expect(run.ranks[options[0] as keyof typeof run.ranks]).toBe(1);
   expect(run.draft?.id).toBe(id + 1);
 });
 

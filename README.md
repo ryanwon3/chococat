@@ -2,6 +2,10 @@
 
 **Solo Practice** runs in your browser. **Saved Solo** plays the same game on the server and saves signed-in players’ results, Star Charms, and Workshop ranks.
 
+## Combat and builds
+
+Start with Comet Thread and up to two additional weapon slots. Stardust drafts offer new weapons, five-rank weapon paths, and general upgrades. Defeat a miniboss to choose a Pact with a lasting tradeoff or take supplies to heal. The expanded run culminates in the Ink Moon encounter. Both Solo modes use the same combat rules.
+
 ## Run locally
 
 Install Node.js 24 and PostgreSQL. Create separate application and test databases, copy [.env.example](./.env.example) to `.env`, and set the database URLs. Then run:
@@ -19,7 +23,7 @@ In a second terminal, run `npm run dev` and open **http://127.0.0.1:5173**. Use 
 | --- | --- |
 | WASD or arrow keys | Move |
 | Space | Dash |
-| 1–3 or click | Choose a stardust upgrade |
+| 1–4 or click | Choose an offered upgrade or Pact |
 | Escape | Pause or resume |
 
 Sign up from the title screen, then choose **Play → Saved Solo**. Earn Star Charms from completed runs and use them in the **Workshop**. **Run History** opens past results.

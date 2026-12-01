@@ -171,7 +171,7 @@ function sync(next: RunFrame) {
   }
   if (next.status === 'draft' && next.draft && next.draft.id !== shownDraft) {
     shownDraft = next.draft.id;
-    ui.showDraft(next.draft, next.ranks);
+    ui.showDraft(next.draft, next.ranks, next.expansion?.loadout);
   }
 }
 function startPractice() {
@@ -259,9 +259,10 @@ window.addEventListener('keydown', event => {
     else if (run) { setPaused(run, true); sync(run); }
   }
   const { draft } = frame;
-  if (frame.status === 'draft' && draft && /^[1-3]$/.test(event.key)) {
+  if (frame.status === 'draft' && draft && /^[1-4]$/.test(event.key)) {
     event.preventDefault();
     const option = draft.options[Number(event.key) - 1];
+    if (!option) return;
     if (remote) remote.send({ kind: 'pick', draftId: draft.id, upgradeId: option });
     else if (run && chooseUpgrade(run, draft.id, option)) sync(run);
   }

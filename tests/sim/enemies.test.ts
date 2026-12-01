@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createRun } from '../../src/game/run';
+import { createPrototypeRun as createRun } from '../../src/game/run';
 import { spawnScheduledBatch, updateEnemies } from '../../src/game/enemies';
 import { emitProjectile, resolveDeaths } from '../../src/game/combat';
 import { mite } from './fixture';

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createRun, setPaused, stepRun } from '../../src/game/run';
+import { createPrototypeRun as createRun, setPaused, stepRun } from '../../src/game/run';
 import { hurtPlayer } from '../../src/game/combat';
 import { idle, mite, ticks } from './fixture';
 

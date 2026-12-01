@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { abandonRun, createRun, getSummary, stepRun } from '../../src/game/run';
+import { abandonRun, createPrototypeRun as createRun, getSummary, stepRun } from '../../src/game/run';
 import { enterKeeper, updateKeeper } from '../../src/game/keeper';
 import { emitProjectile } from '../../src/game/combat';
 import { idle, mite } from './fixture';

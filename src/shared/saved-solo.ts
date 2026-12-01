@@ -1,8 +1,9 @@
 import type { RunInput, RunState, RunSummary, UpgradeId } from '../game/types';
-import { UPGRADE_IDS } from '../game/upgrades';
+import { isCardId } from '../game/arsenal';
+import type { ExpansionView } from '../game/expansion';
 
 export type RunFrame = Pick<RunState, 'tick' | 'status' | 'player' | 'enemies' | 'keeper' | 'projectiles' | 'pickups' |
-  'level' | 'xp' | 'ranks' | 'draft' | 'workshopRanks'>;
+  'level' | 'xp' | 'ranks' | 'draft' | 'workshopRanks'> & { expansion?: ExpansionView };
 
 export type RunCommand = ({ kind: 'input' } & RunInput) |
   { kind: 'pick'; draftId: number; upgradeId: UpgradeId } | { kind: 'pause' | 'resume' | 'abandon' };
@@ -22,8 +23,10 @@ export type RunResultView = StoredRun | { status: 'active'; runId: string } |
 export interface HistoryPage { records: StoredRun[]; nextCursor: string | null }
 export interface SavedFrame { kind: 'frame'; ack: number; frame: RunFrame; result: RunResultView }
 
-export function toRunFrame({ tick, status, player, enemies, keeper, projectiles, pickups, level, xp, ranks, draft, workshopRanks }: RunState): RunFrame {
-  return { tick, status, player, enemies, keeper, projectiles, pickups, level, xp, ranks, draft, workshopRanks };
+export function toRunFrame({ tick, status, player, enemies, keeper, projectiles, pickups, level, xp, ranks, draft, workshopRanks, expansion }: RunState): RunFrame {
+  return { tick, status, player, enemies, keeper, projectiles, pickups, level, xp, ranks, draft, workshopRanks,
+    expansion: expansion && { loadout: expansion.loadout, encounter: expansion.encounter, areas: expansion.areas,
+      flashes: expansion.flashes, minibossKills: expansion.minibossKills } };
 }
 
 function isSequence(value: unknown): value is number {
@@ -42,8 +45,8 @@ export function parseRunMessage(raw: string): RunMessage | null {
   if (kind === 'input' && length === 5 && isAxis(moveX) && isAxis(moveY) && typeof dashPressed === 'boolean') {
     return { kind, seq, moveX, moveY, dashPressed };
   }
-  if (kind === 'pick' && length === 4 && isSequence(draftId) && UPGRADE_IDS.includes(upgradeId as UpgradeId)) {
-    return { kind, seq, draftId, upgradeId: upgradeId as UpgradeId };
+  if (kind === 'pick' && length === 4 && isSequence(draftId) && isCardId(upgradeId)) {
+    return { kind, seq, draftId, upgradeId };
   }
   if (length === 2 && (kind === 'pause' || kind === 'resume' || kind === 'abandon')) return { kind, seq };
   return null;

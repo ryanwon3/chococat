@@ -1,4 +1,4 @@
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const TICKS_PER_SECOND = 60;
 export const ARENA_WIDTH = 960;
 export const ARENA_HEIGHT = 640;
@@ -19,6 +19,7 @@ export const ORBIT_HIT_INTERVAL = 27;
 export const BATCH_INTERVAL = 180;
 export const ENEMY_CAP = 120;
 export const HOSTILE_CAP = 480;
+export const FRIENDLY_CAP = 150;
 export const KEEPER_TICK = 7200;
 export const KEEPER_HP = 360;
 export const KEEPER_VOLLEY = 96;
