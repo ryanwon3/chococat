@@ -350,3 +350,9 @@ On November 30, 2026 (U.S. Eastern time), Railway reported a successful deployme
 | Sign-out revokes the session; signing back in restores the result in Run History and confirms the same Workshop state | Passed |
 
 These production checks used the public HTTP and WebSocket endpoints and one disposable account. The browser game, victory rewards, and Workshop purchases were exercised by the Chromium tests above.
+
+## Run History follow-up
+
+A Chromium test used a disposable account on the live Railway build (`b33c75f`). It played a full Saved Solo run to a natural defeat at 0:44 and received 1 Star Charm. After reloading, the Run History entry opened the same saved summary. A full signed-in Solo Practice run ended at 0:47 and left Run History unchanged. The previous mode picker focused Solo Practice for signed-in players.
+
+The mode picker now puts Saved Solo first for signed-in players and describes where its results go. The Practice summary states that the result is temporary. The production build, all 26 simulation tests, and all 9 Solo Chromium tests passed, including the signed-in focus and Practice summary checks.

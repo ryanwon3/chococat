@@ -109,29 +109,29 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
   }
 
   function showModeSelect() {
+    const practice = `<div class="mode-card">
+      <div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
+      <div><h2>Solo Practice</h2><p>Practice dodging waves and fighting the Orrery Keeper. Results are temporary.</p>
+        <button class="primary" data-solo>Solo Practice</button></div>
+    </div>`;
+    const saved = `<div class="mode-card">
+      <div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
+      <div><h2>Saved Solo</h2><p>Save results to Run History, earn Star Charms, and use Workshop upgrades.</p>
+        <button class="primary" data-saved>Saved Solo</button></div>
+    </div>`;
     root.innerHTML = `<section class="menu mode-screen">
       ${sky}
       <div class="menu-content">
         <p class="series">Midnight Observatory</p>
         <h1>Choose a mode</h1>
-        <div class="mode-card">
-          <div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
-          <div>
-            <h2>Solo Practice</h2>
-            <p>Play as Chococat. Survive the waves and defeat the Orrery Keeper.</p>
-            <button class="primary" data-solo>Solo Practice</button>
-          </div>
-        </div>
-        <div class="mode-card"><div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
-          <div><h2>Saved Solo</h2><p>Earn Star Charms and bring Workshop upgrades into your run.</p>
-          <button class="primary" data-saved>Saved Solo</button></div>
-        </div>
+        ${username ? saved + practice : practice + saved}
         <button class="quiet back" data-back>Back</button>
       </div>
     </section>`;
+    const practiceButton = button('[data-solo]', actions.onStartSolo);
+    const savedButton = button('[data-saved]', actions.onSaved);
     button('[data-back]', actions.onMainMenu);
-    button('[data-saved]', actions.onSaved);
-    button('[data-solo]', actions.onStartSolo).focus();
+    (username ? savedButton : practiceButton).focus();
   }
 
   function bindRun() {
@@ -280,7 +280,8 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
         </dl>
         <div class="final-build"><h2>Final build · Level ${summary.level}</h2>
           <div class="build">${buildLine(summary.ranks, true)}</div></div>
-        ${saved ? '<p class="account-balance" role="status" data-award>Saving result…</p><p data-balance-after></p>' : ''}
+        ${saved ? '<p class="account-balance" role="status" data-award>Saving result…</p><p data-balance-after></p>' :
+          '<p class="small">This practice result is temporary. Choose Saved Solo to add runs to Run History.</p>'}
         <div class="actions"><button class="primary" data-again ${saved ? 'disabled' : ''}>Play Again</button>
         ${saved ? '<button class="quiet" data-summary-workshop>Workshop</button><button class="quiet" data-retry hidden>Retry result</button>' : ''}
         <button class="quiet" data-menu>Main Menu</button></div>

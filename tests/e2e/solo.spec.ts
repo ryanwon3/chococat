@@ -36,6 +36,18 @@ test('guest can enter Solo Practice with a keyboard', async ({ page }) => {
   await expectNoScroll(page);
 });
 
+test('signed-in players get Saved Solo as the default mode', async ({ page }) => {
+  await page.route('**/api/me', route => route.fulfill({ json: { username: 'TestPlayer' } }));
+  await page.route('**/api/saved-solo/active', route => route.fulfill({ json: { runId: null } }));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Run History' })).toBeVisible();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+
+  await expect(page.getByRole('button', { name: 'Saved Solo', exact: true })).toBeFocused();
+  await expect(page.getByText('Save results to Run History', { exact: false })).toBeVisible();
+  await expect(page.getByText('Results are temporary.', { exact: false })).toBeVisible();
+});
+
 test('Solo pause and replay work through the UI', async ({ page }) => {
   await startSolo(page);
   await page.keyboard.press('Escape');
@@ -193,6 +205,7 @@ test('a complete guest run reaches Defeat and reload clears the result', async (
   await expect(result).toBeVisible();
   await advance(page, 1);
   expect(await avatarDraws(page, 'arena')).toContain('313,313');
+  await expect(page.getByText('This practice result is temporary.', { exact: false })).toBeVisible();
   expect(await avatarDraws(page, 'summary')).toEqual(['627,313']);
   await expect(page.getByText('0:46', { exact: true })).toBeVisible();
   await expect(page.getByText('Bosses defeated')).toBeVisible();
