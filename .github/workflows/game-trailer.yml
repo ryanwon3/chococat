@@ -1,0 +1,66 @@
+name: Render Paper Moon Theatre trailer
+on:
+  push:
+    branches: [trailer-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: trailer
+          POSTGRES_PASSWORD: trailer
+          POSTGRES_DB: observatory_trailer
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U trailer -d observatory_trailer"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql://trailer:trailer@127.0.0.1:5432/observatory_trailer
+      TRAILER_WORK: /tmp/paper-moon-trailer
+      TRAILER_OUTPUT: /tmp/paper-moon-output
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix server install --no-package-lock
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get install -y ffmpeg; fi
+          python3 -m venv /tmp/trailer-python
+          /tmp/trailer-python/bin/pip install numpy pillow
+      - name: Record staged gameplay in Chromium
+        run: |
+          mkdir -p "$TRAILER_WORK"
+          node --import ./server/node_modules/tsx/dist/loader.mjs trailer-tools/fixture.ts > "$TRAILER_WORK/server.log" 2>&1 &
+          server_pid=$!
+          npm run dev -- --host 127.0.0.1 --strictPort > "$TRAILER_WORK/vite.log" 2>&1 &
+          vite_pid=$!
+          trap 'kill "$server_pid" "$vite_pid" 2>/dev/null || true' EXIT
+          for i in {1..45}; do
+            if curl -fs http://127.0.0.1:3000/api/health && curl -fs -o /dev/null http://127.0.0.1:5173/; then break; fi
+            sleep 1
+          done
+          if ! node trailer-tools/capture.mjs; then
+            cat "$TRAILER_WORK/server.log" "$TRAILER_WORK/vite.log"
+            exit 1
+          fi
+      - name: Edit the footage and render the original soundtrack
+        run: /tmp/trailer-python/bin/python trailer-tools/render.py
+      - name: Save the trailer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paper-Moon-Theatre-Trailer
+          path: /tmp/paper-moon-output/Paper-Moon-Theatre-Trailer.mp4
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
