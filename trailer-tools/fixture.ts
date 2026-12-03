@@ -52,7 +52,7 @@ const app = createApp({
       const [cat, frog] = current.arenas;
       cat.expansion!.loadout.weapons = [{ id: 'comet', rank: 3, branch: 'a' }, { id: 'frost', rank: 3, branch: 'b' }];
       frog.expansion!.loadout.weapons = [{ id: 'comet', rank: 3, branch: 'b' }, { id: 'ward', rank: 3, branch: 'b' }];
-      frog.player.x = cat.player.x + 39;
+      frog.player.x = cat.player.x + 58;
       frog.player.hp = 0;
       cat.player.immuneUntil = 130;
       current.step([{ ...neutralInput }, { ...neutralInput }]);
@@ -86,6 +86,9 @@ app.post<{ Body: { cue: string } }>('/_trailer/cue', async (request, reply) => {
     moon.y = center.y - 70;
     moon.hp = Math.floor(moon.maxHp * .82);
     surroundingEnemies(cat, center.x, center.y);
+    for (const enemy of cat.enemies) enemy.xp = 0;
+    cat.level = frog.level = 3;
+    cat.xp = frog.xp = 0;
     cat.pickups.push({ ...center, kind: 'xp', value: 1, expiresAt: Infinity });
   } else if (cue === 'duo-draft' && match?.mode === 'duo') {
     for (const run of match.arenas) {
