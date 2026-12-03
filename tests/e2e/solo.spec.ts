@@ -27,9 +27,13 @@ test('guest can enter Solo Practice with a keyboard', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Saved Solo', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: '1v1 Survival', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Duo Survival', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Back' })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
+  for (let step = 0; step < 4; step++) await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Solo Practice', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   const arena = page.getByRole('region', { name: 'Observatory arena' });
   await expect(arena).toBeFocused();
