@@ -12,6 +12,7 @@ function pick<T>(run: RunState, choices: readonly T[]): T | undefined {
   return choices[Math.floor(random.value * choices.length)];
 }
 
+const SUPPORT_WEAPONS = ['ward', 'bell', 'snare'] as const;
 const SUPPORTS: Partial<Record<WeaponId, WeaponId[]>> = {
   comet: ['prism', 'moth'], orbit: ['fork', 'frost'], starfall: ['frost', 'fork'],
   prism: ['comet'], frost: ['starfall', 'mine'], moth: ['comet', 'frost'],
@@ -65,7 +66,8 @@ export function openExpandedDraft(run: RunState) {
   if (!run.queuedDrafts) return;
   run.queuedDrafts--;
   const openSlots = loadout.weapons.length < 3;
-  const newWeapons = WEAPON_IDS.filter(id => openSlots && !loadout.weapons.some(weapon => weapon.id === id));
+  const availableWeapons = WEAPON_IDS.filter(id => openSlots && !loadout.weapons.some(weapon => weapon.id === id));
+  const newWeapons = availableWeapons.filter(id => !SUPPORT_WEAPONS.some(support => support === id));
   const owned = loadout.weapons.filter(weapon => weapon.rank < 5);
   const generals = GENERAL_IDS.filter(id => {
     if ((loadout.general[id] ?? 0) >= GENERALS[id].cap) return false;
@@ -104,6 +106,14 @@ export function openExpandedDraft(run: RunState) {
   }
   if (!normal.length) add('supplies');
   if (normal.some(id => newWeapons.includes(id as WeaponId))) expansion.lastUnlockOffer = upcoming;
+  if (upcoming > 1) {
+    const support = SUPPORT_WEAPONS.filter(id => availableWeapons.includes(id));
+    if (support.length) {
+      // The extra offer has its own roll so it doesn't displace core options or change future drafts.
+      const random = nextRandom(run.draftRng ^ 0x48eceac7).value;
+      normal.push(support[Math.floor(random * support.length)]);
+    }
+  }
   show(run, normal);
 }
 

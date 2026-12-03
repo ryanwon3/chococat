@@ -4,6 +4,7 @@ import { spawnEnemy } from '../../src/game/enemies';
 import { updateExpandedWeapons, weaponHit } from '../../src/game/expanded-weapons';
 import { createOnlineMatch } from '../../src/game/online-match';
 import { createRun } from '../../src/game/run';
+import { chooseUpgrade, openDraft } from '../../src/game/upgrades';
 import { neutralInput } from '../../src/shared/online';
 import { ZERO_RANKS } from '../../src/shared/workshop';
 
@@ -108,4 +109,22 @@ test('Lockstitch pins a regular enemy and primes a following impact', () => {
   expect(enemy.mark).toMatchObject({ source: 'snare', impactOnly: true });
   weaponHit(run, enemy, 'starfall', 20, 'impact', run.player);
   expect(enemy.hp).toBe(prior - 25);
+});
+
+test('Solo offers support as a fourth choice after the opening draft when a slot is open', () => {
+  const run = createRun(31);
+  run.queuedDrafts = 1;
+  openDraft(run);
+  expect(run.draft?.options).toHaveLength(3);
+  const first = run.draft!;
+  chooseUpgrade(run, first.id, first.options[0]);
+  run.queuedDrafts = 1;
+  openDraft(run);
+  const next = run.draft!;
+  expect(next.options).toHaveLength(4);
+  expect(['ward', 'bell', 'snare']).toContain(next.options[3]);
+  expect(chooseUpgrade(run, next.id, next.options[3])).toBe(true);
+  run.queuedDrafts = 1;
+  openDraft(run);
+  expect(run.draft?.options).toHaveLength(3);
 });

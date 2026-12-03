@@ -16,7 +16,7 @@ Start with Comet Thread and up to two additional weapon slots. Stardust drafts o
 | Mending Bell | Periodically restores HP, prioritizing the most wounded living player nearby in Duo. | Restorative Peal heals more and can reach both Duo players. Brisk Refrain rings more often. |
 | Silk Tether | Casts a slowing net under a nearby enemy. | Lockstitch pins regular enemies and sets up impact attacks. Wide Weave catches more enemies and slows them longer. |
 
-Ward and Bell use dedicated recharge times. All three options take a weapon slot.
+Ward and Bell use dedicated recharge times. All three options take a weapon slot. After the opening draft, Solo and Duo offer a fourth card for one of these weapons while a slot is open. In 1v1 they join the shared three-card pool.
 
 ## Run locally
 
