@@ -327,7 +327,7 @@ canvas { display: block; width: 100%; height: auto; }
 .overlay.draft { width: 53rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.3rem; }
 .draft-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
-.draft-cards.pact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.draft-cards.two-column-draft { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .upgrade-card {
   position: relative;
   display: grid;
@@ -413,7 +413,7 @@ canvas { display: block; width: 100%; height: auto; }
   .mode-options { grid-template-columns: 1fr; }
   .run-actions > span { display: none; }
   .run-actions button { padding: .34rem .57rem; }
-  .draft-cards, .draft-cards.pact-grid { grid-template-columns: 1fr; }
+  .draft-cards, .draft-cards.two-column-draft { grid-template-columns: 1fr; }
   .game-footer { flex-wrap: wrap; }
 }
 @media (max-height: 430px) {

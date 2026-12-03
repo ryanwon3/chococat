@@ -297,9 +297,10 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
         ${'drawback' in card && card.drawback ? `<span class="pact-drawback">${card.drawback}</span>` : ''}
       </button>`;
     }).join('');
+    const grid = special || draft.options.length > 3 ? ' two-column-draft' : '';
     const dialog = openOverlay(`<p class="series">${special ? 'Miniboss reward' : 'Stardust upgrade'}</p>
       <h2 id="overlay-title">${title}</h2>
-      <div class="draft-cards${special ? ' pact-grid' : ''}">${cards}</div>`, 'draft');
+      <div class="draft-cards${grid}">${cards}</div>`, 'draft');
     draft.options.forEach((id, index) => {
       button(`[data-option="${index}"]`, () => actions.onPick(draft.id, id));
     });
