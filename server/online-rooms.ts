@@ -176,9 +176,9 @@ export function onlineRooms(deps: Dependencies) {
       member.returnBy = -Infinity;
     } else {
       const peer = room.members[otherSeat(seat)]!;
-      const pairAbsent = !peer.wire && peer.returnBy <= now;
+      const pairAbsent = room.match.fighters[otherSeat(seat)].left || (!peer.wire && peer.returnBy <= now);
       room.match.depart(seat, pairAbsent);
-      if (!member.wire) forget(room, seat);
+      forget(room, seat);
     }
   }
 

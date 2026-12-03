@@ -173,6 +173,10 @@ export function createOnlineMatch(mode: OnlineMode, seed: number, ranks: Pair<Wo
       run.queuedDrafts = 0;
       run.expansion!.pactDue = false;
       run.expansion!.areas = run.expansion!.areas.filter(area => area.kind === 'web');
+      if (mode === 'duo') {
+        const stage = arenas[0];
+        stage.projectiles = stage.projectiles.filter(shot => !shot.friendly || (shot.actor ?? 0) !== seat);
+      }
       if (bothAbsent) ending = { reason: 'abandoned', result: ['abandoned', 'abandoned'] };
       else if (mode === 'duel') ending = { reason: 'forfeit', result: seat === 0 ? ['loss', 'win'] : ['win', 'loss'] };
       else if (!fighters.some(player => player.state === 'alive')) ending = { reason: 'combat', result: ['defeat', 'defeat'] };

@@ -224,7 +224,7 @@ export function onlineScreen(root: HTMLElement, actions: { back(): void; home():
       health.value = run.player.hp;
       field<HTMLMeterElement>(root, `[data-dash="${seat}"]`).value = Math.max(0, Math.min(1,
         1 - (run.player.dashReadyAt - run.tick) / Math.max(1, combatStats(run).dashCooldown)));
-      const state = !player.connected ? ' · Reconnecting' : player.state === 'out' ? ' · Spectating' : player.state === 'down' ?
+      const state = player.state === 'out' ? ' · Spectating' : !player.connected ? ' · Reconnecting' : player.state === 'down' ?
         ' · Downed ' + Math.max(0, Math.ceil((player.downUntil - run.tick) / TICKS_PER_SECOND)) + 's' +
         (player.reviveTicks ? ' · Reviving ' + Math.floor(player.reviveTicks / 1.2) + '%' : '') : '';
       field(root, `[data-fighter="${seat}"]`).textContent = player.username + ' · ' + Math.ceil(run.player.hp) + '/' + run.player.maxHp + ' HP' + state;
@@ -382,7 +382,8 @@ export function onlineScreen(root: HTMLElement, actions: { back(): void; home():
       }
       if (!document.hidden && connection?.ready() && frame.phase === 'play' && now - lastInput >= 32) {
         lastInput = now;
-        connection.send({ kind: 'input', ...(inArena() ? input.consume() : neutralInput) });
+        const controls = inArena() ? { ...input.consume(), revive: input.reviveHeld() } : neutralInput;
+        connection.send({ kind: 'input', ...controls });
       }
       const [first, second] = frame.arenas;
       if (arenas[0]) renderRun(arenas[0], first, walk[0], { primary: frame.players[0] ?? undefined,

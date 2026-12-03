@@ -1,4 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises';
+import { createOnlineMatch } from '../src/game/online-match';
+import { neutralInput } from '../src/shared/online';
 import { createRun } from '../src/game/run';
 import { enterEncounter } from '../src/game/encounters';
 import { openDraft } from '../src/game/upgrades';
@@ -24,6 +26,16 @@ const app = createApp({ pool: db.pool, origin: 'http://127.0.0.1:5173',
       openDraft(run);
     }
     return run;
+  },
+  onlineSimulation(mode, _seed, ranks) {
+    const match = createOnlineMatch(mode, 56, ranks);
+    if (mode === 'duo') {
+      const [host, guest] = match.arenas;
+      guest.player.x = host.player.x + 32;
+      guest.player.hp = 0;
+      match.step([{ ...neutralInput }, { ...neutralInput }]);
+    }
+    return match;
   },
   async finish(id, accountId, summary) {
     await wait(350);

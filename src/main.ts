@@ -311,8 +311,7 @@ function animate(timestamp: number) {
     sync(run);
   } else if (remote?.ready() && !document.hidden && frame?.status === 'playing' && timestamp - lastSend >= 32) {
     lastSend = timestamp;
-    const { moveX, moveY, dashPressed } = input.consume();
-    remote.send({ kind: 'input', moveX, moveY, dashPressed });
+    remote.send({ kind: 'input', ...input.consume() });
   }
   if (frame && context) renderRun(context, frame, walkStartedAt);
   ui.renderSummaryAvatar(timestamp);

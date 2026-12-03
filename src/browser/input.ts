@@ -1,4 +1,4 @@
-import type { OnlineInput } from '../shared/online';
+import type { RunInput } from '../game/types';
 
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
@@ -7,7 +7,8 @@ const DOWN = ['KeyS', 'ArrowDown'];
 const MOVEMENT = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN]);
 
 export interface BrowserInput {
-  consume(): OnlineInput;
+  consume(): RunInput;
+  reviveHeld(): boolean;
   clear(): void;
   dispose(): void;
 }
@@ -52,12 +53,13 @@ export function bindInput(target: EventTarget, enabled = () => true, online = fa
 
   return {
     clear,
+    reviveHeld: () => held.has('KeyE'),
     consume() {
       const axis = (positive: string[], negative: string[]) =>
         Number(positive.some(key => held.has(key))) - Number(negative.some(key => held.has(key)));
       const input = { moveX: axis(RIGHT, LEFT), moveY: axis(DOWN, UP), dashPressed: pendingDash };
       pendingDash = false;
-      return { ...input, revive: held.has('KeyE') };
+      return input;
     },
     dispose() {
       clear();
