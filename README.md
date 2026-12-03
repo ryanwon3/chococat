@@ -6,6 +6,10 @@
 
 Choose either online mode, create a private room, and share the invite link or six-character code. Both players select **Ready**, then the host selects **Start match**. The host plays Chococat and the guest plays Keroppi. Hold **E** near a downed teammate for two seconds to revive them in Duo. Both players can find saved results in **Run History**.
 
+## The feature I’m most proud of
+
+The feature I'm most proud of is the multiplayer with friends. I've always wanted to be able to share and experience my projects together with my friends, so this was something I spent a lot of time working on.
+
 ## Combat and builds
 
 Start with Comet Thread and up to two additional weapon slots. Stardust drafts offer new weapons, five-rank weapon paths, and general upgrades. Defeat a miniboss to choose a Pact with a lasting tradeoff or take supplies to heal. The expanded run culminates in the Ink Moon encounter. Both Solo modes use the same combat rules.
@@ -54,7 +58,11 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-See [testing.md](./testing.md) for evidence and [the multiplayer plan](./docs/multiplayer-plan.md) for implementation and verification details.
+- [Test results and verification history](./testing.md)
+- [Game specification](./spec.md)
+- [Multiplayer implementation plan](./docs/multiplayer-plan.md)
+- [Project prompt log](./prompt_log.md)
+- [Project reflection](./reflection.md)
 
 ## Deploy to Railway
 

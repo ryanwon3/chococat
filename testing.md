@@ -1,4 +1,10 @@
-# Phase 1 test logs
+# Testing and verification
+
+The current game build passed **49 simulation tests, 5 server integration tests, and 14 Chromium tests**. Both client and server TypeScript checks passed. The sections below record the evidence for each milestone, followed by the multiplayer and support-weapon coverage added after the combat expansion.
+
+[Latest gameplay CI run](https://github.com/ryanwon3/chococat/actions/runs/47043060219) · [Verified gameplay commit](https://github.com/ryanwon3/chococat/commit/97d4d36456291b4e28b22303b07840a491433112)
+
+## Phase 1 test logs
 
 The fresh verification run tested commit [`ea0d5586`](https://github.com/ryanwon3/chococat/commit/ea0d5586b821ced8a3a97433f4047e92c04576b1) on November 29, 2026. Playwright exercised the production build in headless Chromium.
 
@@ -13,7 +19,7 @@ The fresh verification run tested commit [`ea0d5586`](https://github.com/ryanwon
 
 The browser runs verified a defeat at **0:46** and a Keeper victory at **2:09** of active time, plus a reset when replaying. Both used the same fixed seed and accelerated frame delivery. Human playtesting remains pending.
 
-## Implementation test history
+### Implementation test history
 
 The original sandbox was removed after the Phase 1 handoff. The console excerpts and results below come from the implementation transcript. The fresh run in the next section preserves the complete output of each recorded verification command.
 
@@ -34,7 +40,7 @@ The original sandbox was removed after the Phase 1 handoff. The console excerpts
 | Final focus and visual cue changes | Production build passed, 25 simulation tests passed, and 7 Chromium tests passed in 13.6s |
 | Dependency audit during development | The initial toolchain generated dependency findings. After the toolchain update, the audit reported `found 0 vulnerabilities` |
 
-### Captured failure output
+#### Captured failure output
 
 Missing implementation modules on the first simulation run.
 
@@ -93,7 +99,7 @@ AssertionError: expected 1 to be +0
 tests/sim/clock.test.ts:56:33
 ```
 
-## Full verification console log
+### Full verification console log
 
 The log includes each test name, elapsed times, and exit codes. The browser test URL was served by Vite Preview, as shown by the compiled asset in the page response.
 
@@ -266,7 +272,7 @@ Preview server output
 Run status: build=0 simulation=0 audit=0 browser_tests=0
 ```
 
-## Full before-fix regression console log
+### Full before-fix regression console log
 
 This check ran the new held-key test against the preceding implementation. The other clock tests passed. The focused test reproduced the bug by receiving movement input after a blur and a repeat keydown. It passes on the verified commit above.
 
@@ -374,3 +380,81 @@ The test pilot uses normal movement, dash, and draft inputs without altering com
 | Caster hunter | About 8:20 | 17 | Moth Familiar, Guided Comet Thread |
 
 The first draft came by 0:25. Earlier runs reached 37–40 normal picks, so later enemy drops were reduced to leave room for meaningful choices. The five-seed exploratory pass did not produce a close-range win with the scripted pilot. That playstyle and Pact take rates are still open for human playtesting.
+
+## Paper Moon Theatre verification
+
+Railway reported a successful playtest deployment of `2249529`. The title screen, arena, encounter cues, upgrade cards, and miniboss Pact chooser were checked in Chromium during theme work. The public playtest smoke covered entering Solo Practice, checking the arena and clock, pausing and resuming, and reaching the summary. A Saved Solo run persisted its result and award and reopened from Run History after a reload.
+
+[Theme commit](https://github.com/ryanwon3/chococat/commit/224952936e05a43aa0cac6816db45157307c2f57) · [Previous Railway deployment](https://railway.com/project/ec923f1d-5c0d-4aab-86fc-a488b15d4706/service/41889abb-e24a-4cd3-adba-617109c20c5b?id=2550585b-4813-4140-a62f-5842a17627c4)
+
+## Online multiplayer verification
+
+The multiplayer CI run passed **43 simulation tests, 5 server integration tests, and 14 Chromium tests**. The browser tests used two signed-in contexts connected to the same Fastify and PostgreSQL integration server. Railway reported the multiplayer build deployed successfully to the playtest. Gameplay evidence for the two online modes comes from CI. The live browser session could not be opened during that verification.
+
+| Suite | New coverage |
+| --- | --- |
+| Simulation | Duel uses equal starting stats and mirrors movement, walls, and seeded spawns. |
+| Simulation | Both Duel seats receive the same choices. Combat waits until each seat picks. |
+| Simulation | Same-tick eliminations resolve as a draw. |
+| Simulation | Duo snapshots independent Workshop ranks and counts each shared XP pickup once. |
+| Simulation | Enemies target the closer Duo player and can down Keroppi. |
+| Simulation | Releasing a revive resets its progress. A completed revive restores HP and grants temporary immunity. |
+| Simulation | The protocol accepts valid movement and draft inputs and rejects extra or unknown fields. |
+| Server | Two seats per room, Ready countdown cancellation, repeat-pick rejection, reconnect with a locked selection, and a zero-reward forfeit. |
+| PostgreSQL | Both participant results and rewards persist once across concurrent finalization attempts. Each result is scoped to its account. |
+| Chromium | Create and join a Duel through an invite, compare draft cards, reconnect, forfeit, and reopen the result in Run History. Checks both canvases fit a 1024 × 720 viewport. |
+| Chromium | Enter the shared Duo arena, revive Keroppi by holding E, continue after a teammate leaves, and save a zero-reward abandoned result. The downed-player setup uses an integration fixture. |
+| Chromium regression | Keyboard focus visits Solo Practice, Saved Solo, 1v1 Survival, Duo Survival, and Back in order. |
+
+[Multiplayer CI run](https://github.com/ryanwon3/chococat/actions/runs/47041730460) · [Simulation tests](./tests/sim/online.test.ts) · [Server tests](./server/online.test.ts) · [Browser tests](./tests/e2e/online.spec.ts)
+
+## Defensive and healing weapon verification
+
+The support-weapon release passed **49 simulation tests, 5 server integration tests, and 14 Chromium tests**. The new cases extend the multiplayer suite and keep the full seeded Solo victories in the test run.
+
+| New simulation case | What it verifies |
+| --- | --- |
+| Moonveil Ward | Absorbs a hit, consumes the projectile, records damage prevented, recharges at the expected tick, and retains its charge through a dash. |
+| Thorn Lining | Guards the equipped Duo player, retaliates, and lets Starfall Needle consume the mark for extra impact damage. |
+| Mending Bell targeting | Chooses the most wounded living ally in range, heals the caster when the ally is out of range, and leaves downed players eligible for the regular revive mechanic. |
+| Mending Bell branches | Restorative Peal can heal both Duo players and caps healing at max HP. Brisk Refrain reaches a seven-second cadence. |
+| Silk Tether | Lockstitch slows and pins regular enemies and marks them for a stronger follow-up impact. The direct-fire suite also checks its normal damage loop. |
+| Support cards | The opening draft has three options. A fourth choice can offer a support weapon in subsequent Solo drafts while a slot is free. |
+
+```text
+npm run build                          PASS, TypeScript and Vite
+npm --prefix server run check          PASS, TypeScript
+npm test                               49 passed across 9 files
+npm run test:server                    5 passed across 2 files
+npm run test:e2e -- --workers=1         14 passed in 1.4m
+```
+
+Railway reported `SUCCESS` for `97d4d36` on the public playtest.
+
+[Support-weapon CI run](https://github.com/ryanwon3/chococat/actions/runs/47043060219) · [Support-weapon tests](./tests/sim/support-weapons.test.ts) · [Public playtest](https://chococat-combat-testing.up.railway.app/)
+
+### Regressions caught during later development
+
+| Check | What CI caught | Fix verified by a subsequent run |
+| --- | --- | --- |
+| [Solo input regression](https://github.com/ryanwon3/chococat/actions/runs/47040993704) | Solo input acquired a `revive` field, breaking the existing input shape. | Kept the original input payload and read the revive key on the online path. |
+| [Room startup regression](https://github.com/ryanwon3/chococat/actions/runs/47041215218) | A room could send a startup-phase snapshot after its simulation had already begun. | Clear startup state before publishing the first match snapshot. The test uses a deterministic health fixture. |
+| [Mode picker keyboard regression](https://github.com/ryanwon3/chococat/actions/runs/47041365540) | The old tab sequence expected Back directly after Saved Solo. | Updated the browser test to assert focus for both new modes and navigate back to Solo Practice. |
+| [Frost build balance regression](https://github.com/ryanwon3/chococat/actions/runs/47042751770) | The first support draft implementation displaced core choices and the seeded Frost and Impact build lost. | Gave support weapons their own draft slot and random roll. All three seeded builds cleared again. |
+
+The automated suites cover the rows listed here. The original specification also calls for an online restart fixture, an exact revive-timeout check, and a performance measurement at the entity caps. Those targeted checks remain open.
+
+## Run the current suites locally
+
+Use Node.js 24, PostgreSQL, and the local setup in the [README](./README.md). Set `TEST_DATABASE_URL` for the server and browser integration suites.
+
+```sh
+npm ci
+npm --prefix server install --no-package-lock
+npm run build
+npm --prefix server run check
+npm test
+npm run test:server
+npx playwright install --with-deps chromium
+npm run test:e2e -- --workers=1
+```

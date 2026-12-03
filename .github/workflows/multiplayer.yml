@@ -1,9 +1,9 @@
 name: Game and multiplayer tests
 on:
   push:
-    branches: [online-multiplayer]
+    branches: [main, online-multiplayer]
   pull_request:
-    branches: [main, paper-moon-theatre]
+    branches: [main, online-multiplayer, paper-moon-theatre]
 permissions:
   contents: read
 jobs:

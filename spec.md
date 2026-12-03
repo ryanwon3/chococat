@@ -1,8 +1,19 @@
-# Chococat’s Adventure · Midnight Observatory
+# Chococat’s Adventure · Paper Moon Theatre
 
-**Version:** 0.1  
-**Platform:** Desktop browser, keyboard controls  
-**Modes:** Solo, online 1v1 Survival, online Duo Survival
+**Current game ruleset** 0.3.0  
+**Platform** Desktop browser, keyboard controls  
+**Modes** Solo Practice, Saved Solo, 1v1 Survival, Duo Survival
+
+## Current implementation
+
+Paper Moon Theatre uses a cut-paper arena, distinct enemy and weapon art, and the Chococat and Keroppi avatar animations. Solo Practice runs in the browser. Saved Solo and both online modes use the server, with account history and Star Charms stored in PostgreSQL.
+
+- The current arsenal has 11 weapons, with five ranks and two upgrade paths per weapon. Stardust drafts can expand the player's loadout to three weapons. In Solo and Duo, a fourth choice can offer Moonveil Ward, Mending Bell, or Silk Tether after the first draft while a slot is free.
+- Brass Crab, Silk Astronomer, and Twin Lanterns add miniboss encounters with Pact rewards. Orrery Keeper, Midnight Telescope, and Ink Moon are the three major bosses.
+- The 1v1 server offers an identical three-card draft to both players every 30 active seconds. Duo shares the arena and XP. Each player has a separate build and can revive their teammate. The host is Chococat and the guest is Keroppi.
+- The rest of this specification records the original 0.1 design and acceptance targets. The implementation plan and verification log record what was built and tested.
+
+[Multiplayer implementation plan](./docs/multiplayer-plan.md) · [Testing and verification](./testing.md)
 
 ## 1. Game overview
 
