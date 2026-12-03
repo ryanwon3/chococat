@@ -120,13 +120,15 @@ export function onlineRooms(deps: Dependencies) {
       room.runIds = [records[0].runId, records[1].runId];
       room.lastTick = clock();
       room.accumulated = 0;
+      room.starting = false;
       if (stopping || !positions(room).every(Boolean)) room.match.depart(0, true);
       send(room);
     }).catch(() => {
+      room.starting = false;
       deps.onSaveFailure?.();
       room.members.forEach(member => { if (member) member.ready = false; });
       room.members.forEach(member => member?.wire?.close(1013, 'Could not start the match. Reconnect to try again.'));
-    }).finally(() => { room.starting = false; });
+    });
   }
 
   function save(room: Room, now: number) {

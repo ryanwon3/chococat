@@ -24,6 +24,7 @@ test('room capacity, ready countdown, locked draft, reconnect and forfeit', asyn
       [{ runId: string; seed: number; ranks: typeof ZERO_RANKS }, { runId: string; seed: number; ranks: typeof ZERO_RANKS }]; },
     simulation(mode, seed, ranks) {
       const match = createOnlineMatch(mode, seed, ranks);
+      for (const run of match.arenas) run.player.hp = run.player.maxHp = 1000;
       for (let i = 0; i < 1799; i++) match.step([{ ...neutralInput }, { ...neutralInput }]);
       return match;
     },
@@ -58,7 +59,7 @@ test('room capacity, ready countdown, locked draft, reconnect and forfeit', asyn
   await Promise.resolve();
   now += 60;
   rooms.tick();
-  if (left.view()?.phase !== 'draft') throw new Error('Expected the first duel draft');
+  if (left.view()?.phase !== 'draft') throw new Error('Expected the first duel draft, received ' + left.view()?.phase + ' at tick ' + left.view()?.arenas?.[0].tick);
   const draft = left.view()!.draft!.offer!;
   expect(right.view()?.draft?.offer?.options).toEqual(draft.options);
   rooms.command(code, 0, left.wire, { kind: 'pick', draftId: draft.id, upgradeId: draft.options[1], seq: 4 });
