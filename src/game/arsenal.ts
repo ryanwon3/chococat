@@ -1,4 +1,4 @@
-export const WEAPON_IDS = ['comet', 'orbit', 'starfall', 'prism', 'frost', 'moth', 'mine', 'fork'] as const;
+export const WEAPON_IDS = ['comet', 'orbit', 'starfall', 'prism', 'frost', 'moth', 'mine', 'fork', 'ward', 'bell', 'snare'] as const;
 export type WeaponId = typeof WEAPON_IDS[number];
 export type Branch = 'a' | 'b';
 export const GENERAL_IDS = ['wick', 'guides', 'split', 'filament', 'aperture', 'fuse', 'feet', 'paws', 'heart', 'magnet'] as const;
@@ -12,14 +12,14 @@ export interface Loadout {
   general: Partial<Record<GeneralId, number>>;
   pacts: PactId[];
 }
-export interface WeaponStats { damage: number; kills: number }
+export interface WeaponStats { damage: number; kills: number; healed?: number; absorbed?: number }
 export type BuildStats = Partial<Record<WeaponId, WeaponStats>>;
 export interface BuildSummary extends Loadout { damageByWeapon: BuildStats; minibossKills: number; farthestEncounter?: string }
 type TextBranch = [name: string, upgrade: string, capstone: string];
 
 export const WEAPONS: Record<WeaponId, {
   name: string; damage: number; interval: number; description: string; cadence: boolean;
-  projectile?: boolean; area?: boolean; lingering?: boolean; branches: Record<Branch, TextBranch>;
+  projectile?: boolean; area?: boolean; lingering?: boolean; reinforcement?: string; branches: Record<Branch, TextBranch>;
 }> = {
   comet: { name: 'Comet Thread', damage: 12, interval: 33, cadence: true, projectile: true,
     description: 'Aim a reliable bolt at a nearby enemy.',
@@ -53,6 +53,20 @@ export const WEAPONS: Record<WeaponId, {
     description: 'Send a short knockback cone in your movement direction.',
     branches: { a: ['Long Note', 'Increase reach and knockback.', 'Pushed enemies take 25% more from the next impact attack.'],
       b: ['Backbeat', 'Add a weaker pulse behind you.', 'Dash exits also release both pulses on a 2-second cooldown.'] } },
+  ward: { name: 'Moonveil Ward', damage: 10, interval: 480, cadence: false, area: true,
+    description: 'Absorb up to 9 damage from one hit. The ward reforms 8 seconds after it breaks.',
+    reinforcement: '+3 damage absorption per charge.',
+    branches: { a: ['Layered Paper', 'Absorb 5 more damage per charge.', 'The ward reforms after 6 seconds.'],
+      b: ['Thorn Lining', 'A breaking ward damages enemies within 76 units.', 'The burst also marks enemies for +25% damage from the next impact by a different weapon.'] } },
+  bell: { name: 'Mending Bell', damage: 0, interval: 720, cadence: false,
+    description: 'Restore 5 HP every 12 seconds while wounded. In Duo, heal the lowest-health ally within 130 units, including yourself.',
+    reinforcement: '+2 HP restored per ring.',
+    branches: { a: ['Restorative Peal', 'Restore 3 more HP per ring.', 'Restore 2 more HP and ring again for half the listed heal on your other nearby teammate.'],
+      b: ['Brisk Refrain', 'Ring every 9 seconds.', 'Ring every 7 seconds.'] } },
+  snare: { name: 'Silk Tether', damage: 13, interval: 156, cadence: true, area: true,
+    description: 'Cast a net under the nearest enemy within 215 units. It hits a 52-unit radius and slows regular enemies for 1 second.',
+    branches: { a: ['Lockstitch', 'Also pin regular enemies for 0.55 seconds.', 'Mark enemies for +25% damage from the next impact by a different weapon.'],
+      b: ['Wide Weave', 'Catch enemies in an 80-unit radius.', 'Slow regular enemies for 2 seconds.'] } },
 };
 
 export const GENERALS: Record<GeneralId, { name: string; cap: number; description: string; amount: number }> = {

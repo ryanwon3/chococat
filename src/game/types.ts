@@ -14,6 +14,7 @@ export type RegularKind = 'mite' | 'beetle' | 'moth' | 'spider' | 'owl' | 'guard
 export interface Player extends Point {
   hp: number;
   maxHp: number;
+  ward?: number;
   facing: Point;
   dashDirection: Point;
   dashUntil: number;

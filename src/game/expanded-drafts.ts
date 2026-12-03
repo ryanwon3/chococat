@@ -15,7 +15,8 @@ function pick<T>(run: RunState, choices: readonly T[]): T | undefined {
 const SUPPORTS: Partial<Record<WeaponId, WeaponId[]>> = {
   comet: ['prism', 'moth'], orbit: ['fork', 'frost'], starfall: ['frost', 'fork'],
   prism: ['comet'], frost: ['starfall', 'mine'], moth: ['comet', 'frost'],
-  mine: ['fork', 'frost'], fork: ['orbit', 'mine', 'starfall'],
+  mine: ['fork', 'frost', 'snare'], fork: ['orbit', 'mine', 'starfall'],
+  ward: ['orbit', 'starfall'], bell: ['snare', 'moth'], snare: ['starfall', 'mine'],
 };
 
 function show(run: RunState, options: CardId[], kind: Draft['kind'] = 'level', replacing?: PactId) {
@@ -201,6 +202,6 @@ export function describeCard(id: CardId, loadout: Loadout, replacing?: PactId) {
   return {
     name: branch && text ? text[0] : card.name,
     category: current ? `Weapon upgrade · ${rank}/5` : 'New weapon · 1/5',
-    description: rank === 1 ? card.description : rank === 3 ? text![1] : rank === 5 ? text![2] : '+20% base damage.',
+    description: rank === 1 ? card.description : rank === 3 ? text![1] : rank === 5 ? text![2] : card.reinforcement ?? '+20% base damage.',
   };
 }

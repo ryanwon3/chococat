@@ -10,6 +10,14 @@ Choose either online mode, create a private room, and share the invite link or s
 
 Start with Comet Thread and up to two additional weapon slots. Stardust drafts offer new weapons, five-rank weapon paths, and general upgrades. Defeat a miniboss to choose a Pact with a lasting tradeoff or take supplies to heal. The expanded run culminates in the Ink Moon encounter. Both Solo modes use the same combat rules.
 
+| Weapon | Effect | Upgrade paths |
+| --- | --- | --- |
+| Moonveil Ward | A rechargeable ward absorbs part of one hit. | Layered Paper absorbs more and recharges sooner. Thorn Lining retaliates and sets up impact attacks. |
+| Mending Bell | Periodically restores HP, prioritizing the most wounded living player nearby in Duo. | Restorative Peal heals more and can reach both Duo players. Brisk Refrain rings more often. |
+| Silk Tether | Casts a slowing net under a nearby enemy. | Lockstitch pins regular enemies and sets up impact attacks. Wide Weave catches more enemies and slows them longer. |
+
+Ward and Bell use dedicated recharge times. All three options take a weapon slot.
+
 ## Run locally
 
 Install Node.js 24 and PostgreSQL. Create separate application and test databases, copy [.env.example](./.env.example) to `.env`, and set the database URLs. Then run:

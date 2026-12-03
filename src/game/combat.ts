@@ -7,7 +7,7 @@ import { arenaWidth } from './arena';
 import type { Player, Point, Projectile, RunInput, RunState, Target } from './types';
 import { combatStats } from './upgrades';
 import { generalAmount, hasPact } from './arsenal';
-import { creditWeaponKill, hitsWithProjectile, splitComet } from './expanded-weapons';
+import { consumeWard, creditWeaponKill, hitsWithProjectile, splitComet } from './expanded-weapons';
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -54,7 +54,9 @@ export function movePlayer(run: RunState, input: RunInput) {
 export function hurtPlayer(run: RunState, damage: number, player = run.player): boolean {
   const { tick } = run;
   if (player.hp <= 0 || tick < player.dashUntil || tick < player.immuneUntil) return false;
-  player.hp = Math.max(0, player.hp - damage);
+  const defender = player === run.player ? run : run.partner;
+  const remaining = defender ? consumeWard(defender, damage) : damage;
+  player.hp = Math.max(0, player.hp - remaining);
   player.immuneUntil = tick + HIT_IMMUNITY;
   return true;
 }

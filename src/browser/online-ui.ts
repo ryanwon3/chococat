@@ -318,6 +318,8 @@ export function onlineScreen(root: HTMLElement, actions: { back(): void; home():
       <div class="online-seats">${online.players.map((player, index) => `<article class="mode-card"><h2>P${index + 1} · ${player.character}</h2>
         <p data-summary-player="${index}"></p><p>${time(player.survived, true)}${player.stillStanding ? ' · Still standing' : ''}</p>
         <p>${player.stats.regularKills} enemies · ${player.stats.damageDealt} damage${online.mode === 'duo' ? ' · ' + player.revives + ' revives' : ''}</p>
+        ${player.build?.damageByWeapon.bell ? `<p>${player.build.damageByWeapon.bell.healed ?? 0} HP restored</p>` : ''}
+        ${player.build?.damageByWeapon.ward ? `<p>${player.build.damageByWeapon.ward.absorbed ?? 0} damage blocked</p>` : ''}
         <p>${player.build?.weapons.map(weapon => WEAPONS[weapon.id].name + ' R' + weapon.rank +
           (weapon.branch ? ' (' + WEAPONS[weapon.id].branches[weapon.branch][0] + ')' : '')).join(' · ') ?? ''}</p>
         <p>${player.build ? GENERAL_IDS.filter(id => player.build!.general[id]).map(id => GENERALS[id].name + ' R' +

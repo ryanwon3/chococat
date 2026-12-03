@@ -312,7 +312,9 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
     const build = summary.build;
     const damage = build?.weapons.map(({ id }) => {
       const stats = build.damageByWeapon[id] ?? { damage: 0, kills: 0 };
-      return `<li><span>${WEAPONS[id].name}</span><span>${Math.round(stats.damage)} damage · ${stats.kills} kills</span></li>`;
+      const performance = id === 'bell' ? [`${stats.healed ?? 0} HP restored`] : [`${Math.round(stats.damage)} damage`, `${stats.kills} kills`];
+      if (id === 'ward') performance.unshift(`${stats.absorbed ?? 0} damage blocked`);
+      return `<li><span>${WEAPONS[id].name}</span><span>${performance.join(' · ')}</span></li>`;
     }).join('');
     root.innerHTML = `<section class="menu summary-screen">
       ${sky}

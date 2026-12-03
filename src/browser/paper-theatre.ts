@@ -310,6 +310,7 @@ export function drawPaperMoth(ctx: Canvas, x: number, y: number) {
 
 const weaponInk: Partial<Record<WeaponId, string>> = {
   frost: '#b2ebf2', starfall: '#ffd696', orbit: '#f9b98b', mine: '#d7acef', moth: '#e8c5ff', fork: '#f8d59e',
+  ward: '#ffd89b', bell: '#b7ebaa', snare: '#c3bbf5',
 };
 
 export function drawPaperStamp(ctx: Canvas, x: number, y: number, radius: number, color: string, weapon?: WeaponId,
@@ -323,7 +324,18 @@ export function drawPaperStamp(ctx: Canvas, x: number, y: number, radius: number
   if (!live || motif === 'pool') ctx.setLineDash([4, 4]);
   ctx.stroke();
   ctx.setLineDash([]);
-  if (motif === 'impact') {
+  if (weapon === 'bell') {
+    const size = Math.min(radius * .42, 12);
+    line(ctx, [-size, 0, size, 0], tint, 3);
+    line(ctx, [0, -size, 0, size], tint, 3);
+  } else if (weapon === 'snare') {
+    for (const offset of [-.4, 0, .4]) {
+      const center = offset * radius;
+      const span = Math.sqrt(1 - offset ** 2) * radius * .62;
+      line(ctx, [center - span, -span, center + span, span], tint + '82');
+      line(ctx, [center + span, -span, center - span, span], tint + '82');
+    }
+  } else if (motif === 'impact') {
     const offset = radius * .78;
     line(ctx, [-offset, 0, -offset * .6, 0], tint);
     line(ctx, [offset, 0, offset * .6, 0], tint);

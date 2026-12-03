@@ -114,7 +114,7 @@ export function tickExpandedArena(run: RunState, input: RunInput, partnerInput?:
   updateExpandedWeapons(run);
   if (partner) {
     partner.hostileCount = run.hostileCount;
-    updateExpandedWeapons(partner);
+    updateExpandedWeapons(partner, run.player);
   }
   updateProjectiles(run, true);
   updateEncounter(run);

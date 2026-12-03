@@ -151,7 +151,12 @@ function stageText(ctx: Canvas, text: string, x: number, y: number) {
 function drawPlayer(ctx: Canvas, run: RunFrame, walkStartedAt: number | null, seat: 0 | 1,
   state?: ActorView['state'], downUntil?: number) {
   if (state === 'out') return;
-  const { x, y, dashUntil, dashDirection, immuneUntil } = run.player;
+  const { x, y, dashUntil, dashDirection, immuneUntil, ward } = run.player;
+  if (ward && state !== 'down') {
+    ctx.lineWidth = 2;
+    polygon(ctx, [x, y - 28, x + 23, y - 20, x + 22, y + 9, x, y + 27, x - 22, y + 9, x - 23, y - 20],
+      '#ffd89b28', '#ffd89b');
+  }
   if (run.tick < dashUntil && !reducedMotion.matches) {
     circle(ctx, x - dashDirection.x * 16, y - dashDirection.y * 16, 14, '#82b7f056');
   }
@@ -260,6 +265,9 @@ function drawHazards(ctx: Canvas, run: RunFrame) {
         ctx.stroke();
       }
       ctx.restore();
+    } else if (effect.kind === 'ward' || effect.kind === 'heal' || effect.kind === 'snare') {
+      const weapon = effect.kind === 'heal' ? 'bell' : effect.kind;
+      drawPaperStamp(ctx, x, y, radius, '#f0e6bc', weapon);
     } else if (effect.kind === 'moth') {
       drawPaperStamp(ctx, x, y, radius, '#c5a3ff', 'moth');
       drawPaperMoth(ctx, x, y - 4);

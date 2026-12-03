@@ -5,7 +5,7 @@ import {
 } from './arsenal';
 import type { AreaEffect, AreaKind, Flash } from './expansion';
 import { arenaWidth } from './arena';
-import type { Enemy, Point, Projectile, RunState, Target } from './types';
+import type { Enemy, Player, Point, Projectile, RunState, Target } from './types';
 
 function bossPart(run: RunState, target: Target) {
   return run.expansion?.encounter?.parts.find(part => part.id === target.id);
@@ -58,7 +58,7 @@ export function weaponHit(run: RunState, target: Target, source: WeaponId, damag
     damage *= 1.25;
   }
   damageTarget(run, target, Math.max(1, Math.round(damage)), source);
-  if (!secondary && mark && target.hp > 0) target.mark = { source, until: run.tick + 150, impactOnly: source === 'fork' };
+  if (!secondary && mark && target.hp > 0) target.mark = { source, until: run.tick + 150, impactOnly: source === 'fork' || source === 'ward' || source === 'snare' };
   return true;
 }
 
@@ -240,7 +240,50 @@ function orbitAttack(run: RunState, weapon: WeaponProgress, damage: number, dash
   }
 }
 
-function activate(run: RunState, weapon: WeaponProgress, damage: number): boolean {
+function supportStats(run: RunState, id: 'ward' | 'bell') {
+  return run.expansion!.damageByWeapon[id] ??= { damage: 0, kills: 0 };
+}
+
+export function consumeWard(run: RunState, damage: number): number {
+  const { player, expansion, tick } = run;
+  if (!expansion || !player.ward || damage <= 0) return damage;
+  const ward = expansion.loadout.weapons.find(weapon => weapon.id === 'ward');
+  if (!ward) return damage;
+  const absorbed = Math.min(player.ward, damage);
+  player.ward = 0;
+  const stats = supportStats(run, 'ward');
+  stats.absorbed = (stats.absorbed ?? 0) + absorbed;
+  expansion.nextWeaponAt.ward = tick + (ward.branch === 'a' && ward.rank === 5 ? 360 : WEAPONS.ward.interval);
+  flash(run, 'ward', player, 34);
+  if (ward.branch === 'b') {
+    addArea(run, 'impact', player, radiusFor(expansion.loadout, 76, 'impact'), 1, 14, damageFor(expansion.loadout, ward),
+      'ward', { capstone: ward.rank === 5 });
+  }
+  return damage - absorbed;
+}
+
+function ringBell(run: RunState, weapon: WeaponProgress, ally?: Player): boolean {
+  const { player } = run;
+  const allies = [player];
+  if (ally && ally.hp > 0 && overlaps(player, ally, 130)) allies.push(ally);
+  const wounded = allies.filter(candidate => candidate.hp < candidate.maxHp)
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+  if (!wounded.length) return false;
+  const strength = 5 + 2 * (Number(weapon.rank >= 2) + Number(weapon.rank >= 4))
+    + (weapon.branch === 'a' ? weapon.rank === 5 ? 5 : 3 : 0);
+  function heal(target: Player, amount: number) {
+    const healed = Math.min(amount, target.maxHp - target.hp);
+    target.hp += healed;
+    const stats = supportStats(run, 'bell');
+    stats.healed = (stats.healed ?? 0) + healed;
+    flash(run, 'heal', target, 31);
+  }
+  heal(wounded[0], strength);
+  if (wounded[1] && weapon.branch === 'a' && weapon.rank === 5) heal(wounded[1], Math.floor(strength / 2));
+  return true;
+}
+
+function activate(run: RunState, weapon: WeaponProgress, damage: number, ally?: Player): boolean {
   const { loadout } = run.expansion!;
   const { player } = run;
   const { id, branch, rank } = weapon;
@@ -307,6 +350,18 @@ function activate(run: RunState, weapon: WeaponProgress, damage: number): boolea
       forkPulse(run, weapon, damage, player.facing);
       return true;
     }
+    case 'ward':
+      if (player.ward) return false;
+      player.ward = 9 + 3 * (Number(rank >= 2) + Number(rank >= 4)) + (branch === 'a' ? 5 : 0);
+      return true;
+    case 'bell': return ringBell(run, weapon, ally);
+    case 'snare': {
+      const target = selectTargets(run, player, 215)[0];
+      if (!target) return false;
+      const radius = radiusFor(loadout, branch === 'b' ? 80 : 52, 'impact');
+      addArea(run, 'impact', target, radius, 15, 15, damage, id, { branch, capstone: rank === 5 });
+      return true;
+    }
     case 'orbit': return false;
   }
 }
@@ -317,8 +372,8 @@ function detonate(run: RunState, effect: AreaEffect) {
     projectileVolley(run, { id: 'prism', rank: 5, branch: 'a' }, effect.damage, run.player, Math.atan2(aim.y, aim.x), true);
     return;
   }
-  flash(run, 'blast', effect, effect.radius);
   const source = effect.weapon!;
+  flash(run, source === 'snare' ? 'snare' : source === 'ward' ? 'ward' : 'blast', effect, effect.radius);
   for (const enemy of targets(run)) {
     if (!overlaps(effect, enemy, effect.radius + enemy.radius)) continue;
     let damage = effect.damage;
@@ -326,8 +381,14 @@ function detonate(run: RunState, effect: AreaEffect) {
       if (overlaps(effect, enemy, effect.radius * .5)) damage *= 1.45;
       if (effect.capstone && isExposed(run, enemy)) damage *= 1.35;
     }
-    if (weaponHit(run, enemy, source, damage, 'impact', effect, effect.kind === 'charge')
-      && effect.kind === 'mine' && effect.branch === 'a' && effect.capstone) push(run, enemy, effect, 28, true);
+    const marked = effect.capstone && (source === 'ward' || (source === 'snare' && effect.branch === 'a'));
+    if (!weaponHit(run, enemy, source, damage, 'impact', effect, effect.kind === 'charge', marked)) continue;
+    if (effect.kind === 'mine' && effect.branch === 'a' && effect.capstone) push(run, enemy, effect, 28, true);
+    if (source === 'snare' && 'kind' in enemy) {
+      const extended = effect.branch === 'b' && effect.capstone;
+      enemy.slowedUntil = Math.max(enemy.slowedUntil ?? 0, run.tick + (extended ? 120 : 60));
+      if (effect.branch === 'a') enemy.rootedUntil = Math.max(enemy.rootedUntil ?? 0, run.tick + 33);
+    }
   }
   const { loadout } = run.expansion!;
   if (effect.kind === 'mine' && effect.branch === 'a') {
@@ -378,7 +439,7 @@ function updateAreas(run: RunState) {
   expansion.flashes = expansion.flashes.filter(effect => run.tick < effect.end);
 }
 
-export function updateExpandedWeapons(run: RunState) {
+export function updateExpandedWeapons(run: RunState, ally = run.partner?.player) {
   const expansion = run.expansion!;
   const { player, tick } = run;
   const dashing = tick < player.dashUntil;
@@ -395,8 +456,9 @@ export function updateExpandedWeapons(run: RunState) {
         expansion.dashForkReadyAt = tick + 120;
         forkPulse(run, weapon, damage * .8, player.dashDirection, true);
       }
-      if (tick >= (expansion.nextWeaponAt[id] ?? 0) && activate(run, weapon, damage)) {
-        expansion.nextWeaponAt[id] = tick + attackInterval(expansion.loadout, id);
+      if (tick >= (expansion.nextWeaponAt[id] ?? 0) && activate(run, weapon, damage, ally)) {
+        const interval = id === 'bell' && weapon.branch === 'b' ? weapon.rank === 5 ? 420 : 540 : attackInterval(expansion.loadout, id);
+        expansion.nextWeaponAt[id] = tick + interval;
       }
     }
   }

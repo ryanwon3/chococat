@@ -57,8 +57,8 @@ test('whole loadout caps and Pact tradeoffs apply to both the simulation and pro
   }
 });
 
-test('all eight weapons can damage an enemy through their normal attack loop', () => {
-  for (const id of WEAPON_IDS) {
+test('direct-fire weapons can damage an enemy through their normal attack loop', () => {
+  for (const id of WEAPON_IDS.filter(id => id !== 'ward' && id !== 'bell')) {
     const run = createRun(82);
     loadout(run).weapons = [{ id, rank: 5, branch: 'a' }];
     run.player.facing = { x: 1, y: 0 };

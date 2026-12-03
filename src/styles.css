@@ -305,6 +305,9 @@ canvas { display: block; width: 100%; height: auto; }
 .upgrade-icon[data-icon="fork"] { clip-path: polygon(12% 0, 30% 0, 30% 38%, 43% 52%, 57% 52%, 70% 38%, 70% 0, 88% 0%, 88% 46%, 62% 70%, 62% 100%, 38% 100%, 38% 70%, 12% 46%); }
 .upgrade-icon[data-icon="wick"] { clip-path: polygon(51% 0, 83% 0, 64% 40%, 95% 40%, 31% 100%, 43% 56%, 15% 56%); }
 .upgrade-icon[data-icon="feet"], .upgrade-icon[data-icon="paws"] { clip-path: polygon(0 22%, 42% 22%, 78% 50%, 42% 78%, 0 78%, 38% 50%); }
+.upgrade-icon[data-icon="ward"] { color: #966234; clip-path: polygon(50% 0, 95% 18%, 90% 58%, 72% 83%, 50% 100%, 28% 83%, 10% 58%, 5% 18%); }
+.upgrade-icon[data-icon="bell"] { color: #427656; clip-path: polygon(37% 3%, 62% 3%, 62% 35%, 96% 35%, 96% 63%, 62% 63%, 62% 97%, 37% 97%, 37% 63%, 4% 63%, 4% 35%, 37% 35%); }
+.upgrade-icon[data-icon="snare"] { color: #745193; clip-path: polygon(0 12%, 12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%, 88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%); }
 .upgrade-icon[data-icon="heart"] { clip-path: polygon(50% 91%, 7% 52%, 4% 25%, 16% 10%, 36% 10%, 50% 26%, 64% 10%, 84% 10%, 96% 25%, 93% 52%); }
 
 .overlay {

@@ -48,7 +48,7 @@ export interface AreaEffect extends Point {
   capstone?: boolean;
 }
 export interface Flash extends Point {
-  kind: 'frost' | 'fork' | 'moth' | 'blast' | 'dash';
+  kind: 'frost' | 'fork' | 'moth' | 'blast' | 'dash' | 'ward' | 'heal' | 'snare';
   radius: number;
   end: number;
   angle?: number;

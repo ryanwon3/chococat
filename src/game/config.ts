@@ -1,4 +1,4 @@
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const TICKS_PER_SECOND = 60;
 export const ARENA_WIDTH = 960;
 export const ARENA_HEIGHT = 640;

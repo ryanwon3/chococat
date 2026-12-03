@@ -1,0 +1,111 @@
+import { expect, test } from 'vitest';
+import { emitProjectile, hurtPlayer, updateProjectiles } from '../../src/game/combat';
+import { spawnEnemy } from '../../src/game/enemies';
+import { updateExpandedWeapons, weaponHit } from '../../src/game/expanded-weapons';
+import { createOnlineMatch } from '../../src/game/online-match';
+import { createRun } from '../../src/game/run';
+import { neutralInput } from '../../src/shared/online';
+import { ZERO_RANKS } from '../../src/shared/workshop';
+
+test('Moonveil Ward absorbs one hit and recharges from the hit on a fixed timer', () => {
+  const run = createRun(2);
+  run.expansion!.loadout.weapons.push({ id: 'ward', rank: 5, branch: 'a' });
+  run.expansion!.loadout.general.wick = 4;
+  updateExpandedWeapons(run);
+  expect(run.player.ward).toBe(20);
+  run.tick = 60;
+  emitProjectile(run, false, run.player.x, run.player.y, 0, 0, 4, 22);
+  updateProjectiles(run, false);
+  expect(run.player.hp).toBe(98);
+  expect(run.player.ward).toBe(0);
+  expect(run.projectiles).toHaveLength(0);
+  expect(run.expansion!.damageByWeapon.ward?.absorbed).toBe(20);
+  run.tick = 419;
+  updateExpandedWeapons(run);
+  expect(run.player.ward).toBe(0);
+  run.tick++;
+  updateExpandedWeapons(run);
+  expect(run.player.ward).toBe(20);
+  run.player.dashUntil = run.tick + 8;
+  expect(hurtPlayer(run, 22)).toBe(false);
+  expect(run.player.ward).toBe(20);
+});
+
+test('Thorn Lining on the guest protects only that player and sets up an impact', () => {
+  const duo = createOnlineMatch('duo', 8, [ZERO_RANKS, ZERO_RANKS]);
+  const [host, guest] = duo.arenas;
+  guest.expansion!.loadout.weapons = [{ id: 'ward', rank: 5, branch: 'b' }];
+  host.expansion!.loadout.weapons = [];
+  duo.step([{ ...neutralInput }, { ...neutralInput }]);
+  spawnEnemy(host, 'mite', { x: guest.player.x, y: guest.player.y + 50 });
+  const enemy = host.enemies[0];
+  enemy.hp = 100;
+  hurtPlayer(host, 18, guest.player);
+  expect(host.player.hp).toBe(100);
+  expect(guest.player.hp).toBe(97);
+  duo.step([{ ...neutralInput }, { ...neutralInput }]);
+  const prior = enemy.hp;
+  expect(prior).toBeLessThan(100);
+  expect(enemy.mark).toMatchObject({ source: 'ward', impactOnly: true });
+  weaponHit(host, enemy, 'starfall', 20, 'impact', host.player);
+  expect(enemy.hp).toBe(prior - 25);
+});
+
+test('Mending Bell prioritizes nearby living Duo players and leaves out-of-range teammates alone', () => {
+  const duo = createOnlineMatch('duo', 8, [ZERO_RANKS, ZERO_RANKS]);
+  const [host, guest] = duo.arenas;
+  guest.expansion!.loadout.weapons.push({ id: 'bell', rank: 1 });
+  guest.player.hp = 70;
+  host.player.hp = 30;
+  duo.step([{ ...neutralInput }, { ...neutralInput }]);
+  expect(host.player.hp).toBe(35);
+  expect(guest.player.hp).toBe(70);
+  expect(guest.expansion!.damageByWeapon.bell?.healed).toBe(5);
+  expect(guest.expansion!.nextWeaponAt.bell).toBe(721);
+  guest.expansion!.nextWeaponAt.bell = 0;
+  host.player.x = 100;
+  duo.step([{ ...neutralInput }, { ...neutralInput }]);
+  expect(host.player.hp).toBe(35);
+  expect(guest.player.hp).toBe(75);
+  guest.expansion!.nextWeaponAt.bell = 0;
+  host.player.x = guest.player.x - 32;
+  host.player.hp = 0;
+  duo.step([{ ...neutralInput }, { ...neutralInput }]);
+  expect(host.player.hp).toBe(0);
+  expect(duo.fighters[0].state).toBe('down');
+});
+
+test('Restorative Peal heals both eligible allies and Brisk Refrain keeps a seven-second cadence', () => {
+  const run = createRun(2);
+  run.expansion!.loadout.weapons.push({ id: 'bell', rank: 5, branch: 'a' });
+  run.player.hp = 98;
+  const ally = { ...run.player, hp: 60 };
+  updateExpandedWeapons(run, ally);
+  expect(run.player.hp).toBe(100);
+  expect(ally.hp).toBe(74);
+  expect(run.expansion!.damageByWeapon.bell?.healed).toBe(16);
+  run.expansion!.loadout.weapons[1].branch = 'b';
+  run.tick = 720;
+  run.player.hp = 40;
+  updateExpandedWeapons(run);
+  expect(run.player.hp).toBe(49);
+  expect(run.expansion!.nextWeaponAt.bell).toBe(1140);
+});
+
+test('Lockstitch pins a regular enemy and primes a following impact', () => {
+  const run = createRun(4);
+  run.expansion!.loadout.weapons = [{ id: 'snare', rank: 5, branch: 'a' }];
+  spawnEnemy(run, 'mite', { x: run.player.x + 60, y: run.player.y + 60 });
+  const enemy = run.enemies[0];
+  enemy.hp = 100;
+  updateExpandedWeapons(run);
+  run.tick = 15;
+  updateExpandedWeapons(run);
+  const prior = enemy.hp;
+  expect(prior).toBeLessThan(100);
+  expect(enemy.rootedUntil).toBe(48);
+  expect(enemy.slowedUntil).toBe(75);
+  expect(enemy.mark).toMatchObject({ source: 'snare', impactOnly: true });
+  weaponHit(run, enemy, 'starfall', 20, 'impact', run.player);
+  expect(enemy.hp).toBe(prior - 25);
+});
