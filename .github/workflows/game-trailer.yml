@@ -57,10 +57,9 @@ jobs:
       - name: Edit the footage and render the original soundtrack
         run: /tmp/trailer-python/bin/python trailer-tools/render.py
       - name: Save the trailer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: Paper-Moon-Theatre-Trailer
           path: /tmp/paper-moon-output/Paper-Moon-Theatre-Trailer.mp4
           if-no-files-found: error
-          compression-level: 0
+          archive: false
           retention-days: 90

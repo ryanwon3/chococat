@@ -126,8 +126,8 @@ try {
   const offers = await Promise.all([cat, frog].map(page => page.locator('[data-pick]').allTextContents()));
   if (JSON.stringify(offers[0]) !== JSON.stringify(offers[1])) throw new Error('Shared draft did not match');
   await Promise.all([
-    capture('duel-draft-p1', cat, 0, '.online-play'),
-    capture('duel-draft-p2', frog, 0, '.online-play'),
+    capture('duel-draft-p1', cat, 0, '[data-draft]'),
+    capture('duel-draft-p2', frog, 0, '[data-draft]'),
   ]);
   await cat.locator('[data-pick="0"]').click();
   await frog.locator('[data-pick="1"]').click();
@@ -165,7 +165,7 @@ try {
   await click(cat, 'Run History');
   await ready(cat, '.history-row');
   await capture('history', cat, 0, '.account-content');
-  await click(cat, 'Back');
+  await click(cat, 'Main Menu');
   await click(cat, 'Workshop');
   await cat.getByText('Familiar Vitality', { exact: true }).waitFor();
   await capture('workshop', cat, 0, '.account-content');

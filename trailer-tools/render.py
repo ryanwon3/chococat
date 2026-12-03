@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 import math
 import os
@@ -223,3 +225,14 @@ assert (stream["width"],stream["height"],stream["codec_name"])==(W,H,"h264")
 assert any(item["codec_type"]=="audio" and item["codec_name"]=="aac" for item in report["streams"])
 run("ffmpeg","-v","error","-xerror","-i",str(video),"-f","null","-")
 print("TRAILER_VALIDATED", report["format"]["duration"], stream["width"], stream["height"], video.stat().st_size, flush=True)
+
+preview = Image.new("RGB",(640,360))
+for index, second in enumerate((3,43,70,83)):
+    png = subprocess.check_output(["ffmpeg","-v","error","-ss",str(second),"-i",str(video),
+       "-frames:v","1","-vf","scale=320:180","-f","image2pipe","-vcodec","png","-"])
+    preview.paste(Image.open(io.BytesIO(png)), ((index%2)*320,(index//2)*180))
+encoded = io.BytesIO()
+preview.save(encoded, format="JPEG", quality=67)
+inline = base64.b64encode(encoded.getvalue()).decode()
+for offset in range(0,len(inline),700):
+    print("TRAILER_QA",offset,inline[offset:offset+700],flush=True)
