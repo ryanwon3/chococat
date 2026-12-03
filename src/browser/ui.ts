@@ -48,9 +48,17 @@ function formatTime(tick: number): string {
 }
 
 const sky = `<div class="sky" aria-hidden="true">
-  <div class="star-chart"><i></i><i></i><b class="star-spark"></b><em class="star-spark"></em></div>
-  <span class="sky-star one">·</span><span class="sky-star two">+</span><span class="sky-star three star-spark"></span>
-  <span class="sky-star four">·</span><span class="sky-star five star-spark"></span>
+  <div class="stage-curtain"></div>
+  <div class="star-chart">
+    <i class="moon-cutout"></i>
+    <i class="moon-crater"></i>
+    <b class="star-spark"></b>
+    <em class="star-spark"></em>
+  </div>
+  <span class="sky-star one star-spark"></span><span class="sky-star two star-spark"></span>
+  <span class="sky-star three star-spark"></span><span class="sky-star four star-spark"></span>
+  <span class="sky-star five star-spark"></span>
+  <div class="stage-clouds"></div>
 </div>`;
 
 const controls = `<span><kbd>WASD</kbd> or <kbd>↑ ↓ ← →</kbd> Move</span>
@@ -98,8 +106,8 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
       ${sky}
       <div class="menu-content">
         <p class="series">Chococat’s Adventure</p>
-        <h1>Midnight<br>Observatory</h1>
-        <p class="intro">The observatory comes alive at midnight.<br>Keep its lights burning.</p>
+        <h1>Paper Moon<br>Theatre</h1>
+        <p class="intro">The curtain rises at midnight.<br>Survive the waves and keep the stage lights burning.</p>
         <button class="primary" data-play>Play <span aria-hidden="true">→</span></button><div class="account-nav"></div>
       </div>
       <div class="control-guide">${controls}</div>
@@ -123,20 +131,20 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
   function showModeSelect() {
     const practice = `<div class="mode-card">
       <div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
-      <div><h2>Solo Practice</h2><p>Practice against the observatory’s waves and bosses. Results are temporary.</p>
+      <div><h2>Solo Practice</h2><p>Practice against waves of enemies and bosses. Results are temporary.</p>
         <button class="primary" data-solo>Solo Practice</button></div>
     </div>`;
     const saved = `<div class="mode-card">
-      <div class="mode-art" aria-hidden="true"><span class="star-spark"></span></div>
+      <div class="mode-art saved-art" aria-hidden="true"><span class="star-spark"></span></div>
       <div><h2>Saved Solo</h2><p>Save results to Run History, earn Star Charms, and use Workshop upgrades.</p>
         <button class="primary" data-saved>Saved Solo</button></div>
     </div>`;
     root.innerHTML = `<section class="menu mode-screen">
       ${sky}
       <div class="menu-content">
-        <p class="series">Midnight Observatory</p>
+        <p class="series">Paper Moon Theatre</p>
         <h1>Choose a mode</h1>
-        ${username ? saved + practice : practice + saved}
+        <div class="mode-options">${username ? saved + practice : practice + saved}</div>
         <button class="quiet back" data-back>Back</button>
       </div>
     </section>`;
@@ -177,7 +185,7 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
           <span aria-label="Run clock" data-clock>0:00</span>
           <span class="small" data-wave>Wave 1</span>
         </div>
-        <button class="quiet" data-pause>Pause</button>
+        <div class="run-actions"><span class="small">${saved ? 'Saved Solo' : 'Solo Practice'}</span><button class="quiet" data-pause>Pause</button></div>
         <div class="boss-hud" data-boss hidden>
           <span data-boss-name>Orrery Keeper</span>
           <meter aria-label="Orrery Keeper health" data-boss-health min="0" max="1" value="1"></meter>
@@ -269,7 +277,9 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
       const card = loadout ? describeCard(id, loadout, draft.replacing) : {
         name: UPGRADES[old].name, category: `Rank ${ranks[old]} → ${ranks[old] + 1}`, description: UPGRADES[old].description,
       };
+      const icon = special ? (id === 'supplies' ? 'heart' : 'pact') : id.split(':')[0];
       return `<button class="upgrade-card${special ? ' pact-card' : ''}" data-option="${index}">
+        <span class="upgrade-icon upgrade-symbol" data-icon="${icon}" aria-hidden="true"></span>
         <kbd>${index + 1}</kbd>
         <strong>${card.name}</strong>
         <small>${card.category}</small>

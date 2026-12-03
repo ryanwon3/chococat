@@ -1,4 +1,4 @@
-# Chococat’s Adventure · Midnight Observatory
+# Chococat’s Adventure · Paper Moon Theatre
 
 **Solo Practice** runs in your browser. **Saved Solo** plays the same game on the server and saves signed-in players’ results, Star Charms, and Workshop ranks.
 

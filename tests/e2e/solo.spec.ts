@@ -18,7 +18,7 @@ async function expectNoScroll(page: Page) {
 test('guest can enter Solo Practice with a keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Midnight Observatory' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Paper Moon Theatre' })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -211,7 +211,7 @@ test('a complete guest run reaches Defeat and reload clears the result', async (
   await expect(page.getByText('Time survived', { exact: true })).toBeVisible();
   await expect(page.getByText('Bosses defeated', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Midnight Observatory' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Paper Moon Theatre' })).toBeVisible();
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });
 
