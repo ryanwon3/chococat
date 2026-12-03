@@ -34,6 +34,8 @@ export interface Target extends Point {
   slowedUntil?: number;
   mark?: { source: WeaponId; impactOnly: boolean; until: number };
   lastWeapon?: WeaponId;
+  lastActor?: 1;
+  partnerOrbitHitAt?: [number, number];
 }
 
 export interface EnemyAttack {
@@ -67,6 +69,7 @@ export interface Keeper extends Target {
 
 export interface Projectile extends Point {
   friendly: boolean;
+  actor?: 1;
   vx: number;
   vy: number;
   radius: number;
@@ -109,10 +112,14 @@ export interface RunSummary extends RunStats {
   level: number;
   ranks: Readonly<Ranks>;
   build?: BuildSummary;
+  online?: import('../shared/online').OnlineReport;
 }
 
 export interface RunState {
   version: string;
+  mode?: 'duel' | 'duo';
+  actor?: 1;
+  partner?: RunState;
   workshopRanks: Readonly<WorkshopRanks>;
   tick: number;
   status: RunStatus;

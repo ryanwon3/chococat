@@ -1,5 +1,6 @@
-import { ARENA_HEIGHT, ARENA_WIDTH, TAU, TICKS_PER_SECOND, scaledHp } from './config';
-import { clamp, emitProjectile, hurtPlayer, overlaps, unit } from './combat';
+import { ARENA_HEIGHT, TAU, TICKS_PER_SECOND, scaledHp } from './config';
+import { arenaWidth, liveClosest } from './arena';
+import { clamp, emitProjectile, hitPlayers, overlaps, unit } from './combat';
 import { MAJOR_NAMES, type MajorCue, type MajorEncounter, type MajorKind, type MajorPart } from './expansion';
 import { creditWeaponKill } from './expanded-weapons';
 import { enterKeeper, updateKeeper } from './keeper';
@@ -9,7 +10,7 @@ export const ENCOUNTERS: readonly { at: number; kind: MajorKind }[] = [
   { at: 4500, kind: 'crab' }, { at: 9000, kind: 'keeper' }, { at: 13200, kind: 'astronomer' },
   { at: 18000, kind: 'telescope' }, { at: 22200, kind: 'twins' }, { at: 27000, kind: 'moon' },
 ];
-const center = { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 };
+const cycleLength = ENCOUNTERS.at(-1)!.at;
 function part(run: RunState, encounter: MajorEncounter, role: MajorPart['role'], x: number, y: number,
   hp: number, radius: number, nextAttack: number) {
   const target: MajorPart = { id: run.nextEnemyId++, role, index: encounter.parts.length, x, y, hp, maxHp: hp,
@@ -19,9 +20,12 @@ function part(run: RunState, encounter: MajorEncounter, role: MajorPart['role'],
 }
 
 function stagePosition(run: RunState) {
-  // Put the first threat across the center from the player, within range of mid-range weapons.
-  return { x: clamp(run.player.x + (run.player.x < center.x ? 200 : -200), 100, ARENA_WIDTH - 100),
-    y: clamp(run.player.y + (run.player.y < center.y ? 75 : -75), 100, ARENA_HEIGHT - 100) };
+  const width = arenaWidth(run);
+  if (run.mode === 'duel') return { x: width / 2, y: ARENA_HEIGHT / 2 - 145 };
+  const center = { x: width / 2, y: ARENA_HEIGHT / 2 };
+  const player = liveClosest(run, center);
+  return { x: clamp(player.x + (player.x < center.x ? 200 : -200), 100, width - 100),
+    y: clamp(player.y + (player.y < center.y ? 75 : -75), 100, ARENA_HEIGHT - 100) };
 }
 
 export function enterEncounter(run: RunState, kind: MajorKind) {
@@ -35,7 +39,7 @@ export function enterEncounter(run: RunState, kind: MajorKind) {
   expansion.farthestEncounter = MAJOR_NAMES[kind];
   if (kind === 'keeper') { enterKeeper(run); return; }
   const pos = stagePosition(run);
-  const hp = (base: number) => scaledHp(base, run.tick);
+  const hp = (base: number) => scaledHp(base, run.tick, run.mode === 'duo' ? 1.35 : 1);
   switch (kind) {
     case 'crab': part(run, encounter, 'body', pos.x, pos.y, hp(210), 23, run.tick + 45); break;
     case 'astronomer': part(run, encounter, 'body', pos.x, pos.y, hp(255), 22, run.tick + 45); break;
@@ -50,8 +54,11 @@ export function enterEncounter(run: RunState, kind: MajorKind) {
 
 export function scheduleEncounter(run: RunState) {
   const expansion = run.expansion!;
-  const next = ENCOUNTERS[expansion.nextMajor];
-  if (!next || expansion.encounter || run.tick < next.at) return;
+  const slot = expansion.nextMajor;
+  const next = ENCOUNTERS[run.mode ? slot % ENCOUNTERS.length : slot];
+  const offset = run.mode ? Math.floor(slot / ENCOUNTERS.length) * cycleLength : 0;
+  if (!next || run.tick < next.at + offset || (expansion.encounter && run.mode !== 'duel')) return;
+  if (run.mode === 'duel') run.keeper = null;
   expansion.nextMajor++;
   enterEncounter(run, next.kind);
 }
@@ -61,9 +68,9 @@ function direction(from: Point, to: Point) {
   return aim.x || aim.y ? aim : { x: 1, y: 0 };
 }
 
-function moveBody(body: MajorPart, vector: Point, speed: number) {
+function moveBody(run: RunState, body: MajorPart, vector: Point, speed: number) {
   const step = speed / TICKS_PER_SECOND;
-  body.x = clamp(body.x + vector.x * step, body.radius, ARENA_WIDTH - body.radius);
+  body.x = clamp(body.x + vector.x * step, body.radius, arenaWidth(run) - body.radius);
   body.y = clamp(body.y + vector.y * step, body.radius, ARENA_HEIGHT - body.radius);
 }
 
@@ -90,11 +97,12 @@ function nearSegment(point: Point, start: Point, dx: number, dy: number, length:
 }
 
 function crab(run: RunState, encounter: MajorEncounter, body: MajorPart) {
+  const player = liveClosest(run, body);
   const cue = encounter.cues[0];
   if (cue) {
     if (run.tick >= cue.starts && run.tick < cue.ends) {
-      moveBody(body, { x: Math.cos(cue.angle), y: Math.sin(cue.angle) }, 305);
-      if (overlaps(body, run.player, body.radius + 12)) hurtPlayer(run, 17);
+      moveBody(run, body, { x: Math.cos(cue.angle), y: Math.sin(cue.angle) }, 305);
+      hitPlayers(run, target => overlaps(body, target, body.radius + 12), 17);
     }
     if (run.tick === cue.ends) {
       body.exposedUntil = run.tick + 84;
@@ -103,14 +111,15 @@ function crab(run: RunState, encounter: MajorEncounter, body: MajorPart) {
     return;
   }
   if (run.tick >= body.nextAttack) {
-    const aim = direction(body, run.player);
+    const aim = direction(body, player);
     addCue(run, encounter, 'charge', body, Math.atan2(aim.y, aim.x), 40, 60);
-  } else if (run.tick >= body.exposedUntil && !overlaps(body, run.player, 185)) {
-    moveBody(body, direction(body, run.player), 87);
+  } else if (run.tick >= body.exposedUntil && !overlaps(body, player, 185)) {
+    moveBody(run, body, direction(body, player), 87);
   }
 }
 
 function astronomer(run: RunState, encounter: MajorEncounter, body: MajorPart) {
+  const player = liveClosest(run, body);
   const anchors = encounter.parts.filter(target => target.role === 'anchor' && target.hp > 0);
   if (anchors.length && !encounter.cues.some(cue => cue.kind === 'thread')) {
     encounter.parts = [body];
@@ -121,31 +130,32 @@ function astronomer(run: RunState, encounter: MajorEncounter, body: MajorPart) {
     const aim = direction(first, second);
     const length = Math.hypot(second.x - first.x, second.y - first.y);
     const hazard = encounter.cues.find(cue => cue.kind === 'thread');
-    if (hazard && run.tick >= hazard.starts && nearSegment(run.player, first, aim.x, aim.y, length, 18)) hurtPlayer(run, 12);
+    if (hazard && run.tick >= hazard.starts) hitPlayers(run, target => nearSegment(target, first, aim.x, aim.y, length, 18), 12);
   }
   if (run.tick >= encounter.recoveryUntil && run.tick >= body.nextAttack) {
     if (!anchors.length) {
-      const y = clamp(run.player.y, 87, ARENA_HEIGHT - 87);
-      const x = clamp(run.player.x, 178, ARENA_WIDTH - 178);
+      const y = clamp(player.y, 87, ARENA_HEIGHT - 87);
+      const x = clamp(player.x, 178, arenaWidth(run) - 178);
       part(run, encounter, 'anchor', x - 142, y - 45, 40, 14, 0);
       part(run, encounter, 'anchor', x + 142, y + 45, 40, 14, 0);
       addCue(run, encounter, 'thread', { x: x - 142, y: y - 45 }, Math.atan2(90, 284), 45, 660);
     }
-    const aim = direction(body, run.player);
+    const aim = direction(body, player);
     addCue(run, encounter, 'volley', body, Math.atan2(aim.y, aim.x), 27, 5, body.id);
     body.nextAttack = run.tick + 141;
   }
-  if (run.tick >= encounter.recoveryUntil && !overlaps(body, run.player, 200)) {
-    moveBody(body, direction(body, run.player), 54);
+  if (run.tick >= encounter.recoveryUntil && !overlaps(body, player, 200)) {
+    moveBody(run, body, direction(body, player), 54);
   }
 }
 
 function telescope(run: RunState, encounter: MajorEncounter, body: MajorPart) {
+  const player = liveClosest(run, body);
   const cue = encounter.cues[0];
   if (cue) {
     if (run.tick >= cue.starts && run.tick < cue.ends) {
       const angle = cue.angle + 1.6 * (run.tick - cue.starts) / (cue.ends - cue.starts);
-      if (nearSegment(run.player, cue.from, Math.cos(angle), Math.sin(angle), 1100, 19)) hurtPlayer(run, 22);
+      hitPlayers(run, target => nearSegment(target, cue.from, Math.cos(angle), Math.sin(angle), 1100, 19), 22);
     }
     if (run.tick === cue.ends) {
       body.exposedUntil = run.tick + 120;
@@ -155,10 +165,10 @@ function telescope(run: RunState, encounter: MajorEncounter, body: MajorPart) {
     return;
   }
   if (run.tick >= body.nextAttack) {
-    const aim = direction(body, run.player);
+    const aim = direction(body, player);
     addCue(run, encounter, 'beam', body, Math.atan2(aim.y, aim.x) - .8, 60, 84);
-  } else if (run.tick >= body.exposedUntil && !overlaps(body, run.player, 253)) {
-    moveBody(body, direction(body, run.player), 73);
+  } else if (run.tick >= body.exposedUntil && !overlaps(body, player, 253)) {
+    moveBody(run, body, direction(body, player), 73);
   }
 }
 
@@ -166,11 +176,12 @@ function moonAndLanterns(run: RunState, encounter: MajorEncounter) {
   const lunar = encounter.kind === 'moon';
   const parts = encounter.parts.filter(body => body.hp > 0);
   for (const body of parts) {
-    const aim = direction(body, run.player);
-    const distance = Math.hypot(body.x - run.player.x, body.y - run.player.y);
+    const player = liveClosest(run, body);
+    const aim = direction(body, player);
+    const distance = Math.hypot(body.x - player.x, body.y - player.y);
     const radial = distance > 213 ? 1 : distance < 150 ? -.85 : 0;
     const orbit = body.index % 2 ? -1 : 1;
-    moveBody(body, unit(radial * aim.x - orbit * .64 * aim.y, radial * aim.y + orbit * .64 * aim.x), lunar ? 81 : 70);
+    moveBody(run, body, unit(radial * aim.x - orbit * .64 * aim.y, radial * aim.y + orbit * .64 * aim.x), lunar ? 81 : 70);
     if (run.tick < body.nextAttack) continue;
     const faster = parts.length === 1 && !lunar;
     const delay = faster ? 25 : 32;
@@ -215,8 +226,8 @@ export function resolveEncounter(run: RunState): boolean {
     const first = Math.ceil(remaining / 2);
     const { x, y } = body;
     encounter.parts = [];
-    part(run, encounter, 'half', clamp(x - 46, 25, ARENA_WIDTH - 25), y, first, 25, run.tick + 30);
-    part(run, encounter, 'half', clamp(x + 46, 25, ARENA_WIDTH - 25), y, remaining - first, 25, run.tick + 102);
+    part(run, encounter, 'half', clamp(x - 46, 25, arenaWidth(run) - 25), y, first, 25, run.tick + 30);
+    part(run, encounter, 'half', clamp(x + 46, 25, arenaWidth(run) - 25), y, remaining - first, 25, run.tick + 102);
     encounter.split = true;
     encounter.cues = [];
     return false;
@@ -239,8 +250,12 @@ export function resolveEncounter(run: RunState): boolean {
   expansion.encounter = null;
   if (kind === 'crab' || kind === 'astronomer' || kind === 'twins') {
     expansion.minibossKills++;
-    expansion.pactDue = true;
-    run.pickups.push({ kind: 'xp', x: run.player.x, y: run.player.y, value: 20, expiresAt: Infinity });
+    if (run.mode !== 'duel') {
+      expansion.pactDue = true;
+      if (run.partner && run.partner.player.hp > 0) run.partner.expansion!.pactDue = true;
+      const player = liveClosest(run, body);
+      run.pickups.push({ kind: 'xp', x: player.x, y: player.y, value: 20, expiresAt: Infinity });
+    }
   } else run.stats.bossKills++;
   return kind === 'moon';
 }

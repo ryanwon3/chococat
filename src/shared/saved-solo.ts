@@ -1,5 +1,6 @@
 import type { RunInput, RunState, RunSummary, UpgradeId } from '../game/types';
 import { isCardId } from '../game/arsenal';
+import type { OnlineMode } from './online';
 import type { ExpansionView } from '../game/expansion';
 
 export type RunFrame = Pick<RunState, 'tick' | 'status' | 'player' | 'enemies' | 'keeper' | 'projectiles' | 'pickups' |
@@ -17,7 +18,7 @@ export interface SavedResult {
   balanceAfter: number;
   finishedAt: string;
 }
-export type StoredRun = SavedResult | { status: 'interrupted'; runId: string; finishedAt: string };
+export type StoredRun = SavedResult | { status: 'interrupted'; runId: string; finishedAt: string; mode?: OnlineMode };
 export type RunResultView = StoredRun | { status: 'active'; runId: string } |
   { status: 'saving'; runId: string; summary: Readonly<RunSummary> };
 export interface HistoryPage { records: StoredRun[]; nextCursor: string | null }

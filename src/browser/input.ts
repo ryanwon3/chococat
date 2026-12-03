@@ -1,4 +1,4 @@
-import type { RunInput } from '../game/types';
+import type { OnlineInput } from '../shared/online';
 
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
@@ -7,7 +7,7 @@ const DOWN = ['KeyS', 'ArrowDown'];
 const MOVEMENT = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN]);
 
 export interface BrowserInput {
-  consume(): RunInput;
+  consume(): OnlineInput;
   clear(): void;
   dispose(): void;
 }
@@ -17,7 +17,7 @@ export function isEditable(target: EventTarget | null): boolean {
     && (target.isContentEditable || Boolean(target.closest('input, textarea, select')));
 }
 
-export function bindInput(target: EventTarget, enabled = () => true): BrowserInput {
+export function bindInput(target: EventTarget, enabled = () => true, online = false): BrowserInput {
   const held = new Set<string>();
   let pendingDash = false;
 
@@ -32,6 +32,9 @@ export function bindInput(target: EventTarget, enabled = () => true): BrowserInp
     if (MOVEMENT.has(key.code)) {
       key.preventDefault();
       if (!key.repeat) held.add(key.code);
+    } else if (online && key.code === 'KeyE') {
+      key.preventDefault();
+      held.add(key.code);
     } else if (key.code === 'Space') {
       key.preventDefault();
       if (!key.repeat && !held.has(key.code)) pendingDash = true;
@@ -54,7 +57,7 @@ export function bindInput(target: EventTarget, enabled = () => true): BrowserInp
         Number(positive.some(key => held.has(key))) - Number(negative.some(key => held.has(key)));
       const input = { moveX: axis(RIGHT, LEFT), moveY: axis(DOWN, UP), dashPressed: pendingDash };
       pendingDash = false;
-      return input;
+      return { ...input, revive: held.has('KeyE') };
     },
     dispose() {
       clear();

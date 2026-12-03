@@ -1,9 +1,10 @@
-import { ARENA_HEIGHT, ARENA_WIDTH, COMET_RANGE, COMET_SPEED, ORBIT_PERIOD, TAU } from './config';
+import { ARENA_HEIGHT, COMET_RANGE, COMET_SPEED, ORBIT_PERIOD, TAU } from './config';
 import { clamp, emitProjectile, overlaps, targets, unit } from './combat';
 import {
   WEAPONS, attackInterval, generalAmount, hasPact, projectileBonus, type Loadout, type WeaponId, type WeaponProgress,
 } from './arsenal';
 import type { AreaEffect, AreaKind, Flash } from './expansion';
+import { arenaWidth } from './arena';
 import type { Enemy, Point, Projectile, RunState, Target } from './types';
 
 function bossPart(run: RunState, target: Target) {
@@ -19,6 +20,7 @@ export function damageTarget(run: RunState, target: Target, amount: number, sour
   const lost = Math.min(amount, Math.max(0, target.hp));
   target.hp -= lost;
   run.stats.damageDealt += lost;
+  if (lost) target.lastActor = run.actor;
   if (source && run.expansion && lost) {
     const stats = run.expansion.damageByWeapon[source] ??= { damage: 0, kills: 0 };
     stats.damage += lost;
@@ -27,7 +29,9 @@ export function damageTarget(run: RunState, target: Target, amount: number, sour
 }
 
 export function creditWeaponKill(run: RunState, target: Target) {
-  if (target.lastWeapon && run.expansion) run.expansion.damageByWeapon[target.lastWeapon]!.kills++;
+  const actor = target.lastActor && run.partner ? run.partner : run;
+  const stats = target.lastWeapon && actor.expansion?.damageByWeapon[target.lastWeapon];
+  if (stats) stats.kills++;
 }
 
 type HitStyle = 'projectile' | 'impact' | 'zone' | 'direct';
@@ -180,10 +184,10 @@ function frostPulse(run: RunState, center: Point, radius: number, damage: number
   }
 }
 
-function push(target: Target, from: Point, amount: number, inward = false) {
+function push(run: RunState, target: Target, from: Point, amount: number, inward = false) {
   if (!('kind' in target)) return;
   const aim = unit(target.x - from.x, target.y - from.y);
-  target.x = clamp(target.x + aim.x * amount * (inward ? -1 : 1), target.radius, ARENA_WIDTH - target.radius);
+  target.x = clamp(target.x + aim.x * amount * (inward ? -1 : 1), target.radius, arenaWidth(run) - target.radius);
   target.y = clamp(target.y + aim.y * amount * (inward ? -1 : 1), target.radius, ARENA_HEIGHT - target.radius);
 }
 
@@ -202,7 +206,7 @@ function forkPulse(run: RunState, weapon: WeaponProgress, damage: number, aim: P
       if (!overlaps(player, target, radius + target.radius)) continue;
       if (!inCone(player, target, direction)) continue;
       if (weaponHit(run, target, 'fork', amount, 'direct', player, secondary || soft, weapon.rank === 5 && weapon.branch === 'a')) {
-        push(target, player, weapon.branch === 'a' ? 42 : soft ? 16 : 26);
+        push(run, target, player, weapon.branch === 'a' ? 42 : soft ? 16 : 26);
       }
     }
   };
@@ -218,8 +222,9 @@ function orbitAttack(run: RunState, weapon: WeaponProgress, damage: number, dash
   for (let i = 0; i < count; i++) {
     const position = expandedOrbitPosition(player, tick, weapon.branch, i);
     for (const target of targets(run)) {
-      if (tick < target.orbitHitAt[i] + 27 || !overlaps(position, target, target.radius + radius)) continue;
-      if (weaponHit(run, target, 'orbit', damage, 'direct', position)) target.orbitHitAt[i] = tick;
+      const hits = run.actor ? (target.partnerOrbitHitAt ??= [-Infinity, -Infinity]) : target.orbitHitAt;
+      if (tick < hits[i] + 27 || !overlaps(position, target, target.radius + radius)) continue;
+      if (weaponHit(run, target, 'orbit', damage, 'direct', position)) hits[i] = tick;
     }
     if (weapon.rank === 5 && weapon.branch === 'b' && tick % 15 === 0) {
       addArea(run, 'ember', position, radiusFor(expansion.loadout, 19, 'zone'), 0, durationFor(expansion.loadout, 34), damage * .38, 'orbit');
@@ -261,7 +266,7 @@ function activate(run: RunState, weapon: WeaponProgress, damage: number): boolea
       addArea(run, 'impact', target, radius, 24, 14, damage, id, { branch, capstone: rank === 5 });
       if (branch === 'b') {
         const path = unit(target.x - player.x, target.y - player.y);
-        const center = { x: clamp(target.x - path.y * 53, 20, ARENA_WIDTH - 20), y: clamp(target.y + path.x * 53, 20, ARENA_HEIGHT - 20) };
+        const center = { x: clamp(target.x - path.y * 53, 20, arenaWidth(run) - 20), y: clamp(target.y + path.x * 53, 20, ARENA_HEIGHT - 20) };
         addArea(run, 'impact', center, radius * .72, 34, 14, damage * .58, id, { branch, capstone: rank === 5 });
       }
       return true;
@@ -322,7 +327,7 @@ function detonate(run: RunState, effect: AreaEffect) {
       if (effect.capstone && isExposed(run, enemy)) damage *= 1.35;
     }
     if (weaponHit(run, enemy, source, damage, 'impact', effect, effect.kind === 'charge')
-      && effect.kind === 'mine' && effect.branch === 'a' && effect.capstone) push(enemy, effect, 28, true);
+      && effect.kind === 'mine' && effect.branch === 'a' && effect.capstone) push(run, enemy, effect, 28, true);
   }
   const { loadout } = run.expansion!;
   if (effect.kind === 'mine' && effect.branch === 'a') {
@@ -331,7 +336,7 @@ function detonate(run: RunState, effect: AreaEffect) {
     const aim = effect.facing!;
     for (const index of [1, 2]) {
       const offset = effect.capstone ? -46 * index : 15 * (index === 1 ? -1 : 1);
-      const center = { x: clamp(effect.x + aim.x * offset, 12, ARENA_WIDTH - 12),
+      const center = { x: clamp(effect.x + aim.x * offset, 12, arenaWidth(run) - 12),
         y: clamp(effect.y + aim.y * offset, 12, ARENA_HEIGHT - 12) };
       addArea(run, 'charge', center, effect.radius * .74, index * 16, 12, effect.damage * .35, 'mine');
     }
@@ -380,6 +385,7 @@ export function updateExpandedWeapons(run: RunState) {
   const dashEnded = expansion.pastDash && !dashing;
   expansion.pastDash = dashing;
   updateAreas(run);
+  if (player.hp <= 0) return;
   for (const weapon of expansion.loadout.weapons) {
     const damage = damageFor(expansion.loadout, weapon);
     const { id } = weapon;

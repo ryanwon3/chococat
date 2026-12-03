@@ -65,6 +65,11 @@ export function getSummary(run: RunState) {
   return run.summary;
 }
 
+export function finishOnlineArena(run: RunState, outcome: Outcome) {
+  finish(run, outcome);
+  return run.summary!;
+}
+
 export function stepRun(run: RunState, input: RunInput) {
   if (run.status !== 'playing') return;
   run.tick++;
@@ -88,23 +93,44 @@ export function stepRun(run: RunState, input: RunInput) {
   }
 }
 
-function stepExpanded(run: RunState, input: RunInput) {
+export function tickExpandedArena(run: RunState, input: RunInput, partnerInput?: RunInput) {
   scheduleEncounter(run);
   spawnScheduledBatch(run);
-  movePlayer(run, input);
+  const partner = run.partner;
+  if (run.player.hp > 0) movePlayer(run, input);
+  if (partner && partnerInput) {
+    partner.tick = run.tick;
+    partner.enemies = run.enemies;
+    partner.keeper = run.keeper;
+    partner.projectiles = run.projectiles;
+    partner.expansion!.encounter = run.expansion!.encounter;
+    const webs = run.expansion!.areas.filter(area => area.kind === 'web');
+    if (webs.length) partner.expansion!.areas.push(...webs);
+    if (partner.player.hp > 0) movePlayer(partner, partnerInput);
+    if (webs.length) partner.expansion!.areas = partner.expansion!.areas.filter(area => area.kind !== 'web');
+  }
   updateEnemies(run);
   updateWards(run);
   updateExpandedWeapons(run);
+  if (partner) {
+    partner.hostileCount = run.hostileCount;
+    updateExpandedWeapons(partner);
+  }
   updateProjectiles(run, true);
   updateEncounter(run);
   updateProjectiles(run, false);
   resolveContact(run);
+  if (partner) resolveContact(partner);
   const split = run.enemies.filter(enemy => enemy.kind === 'bud' && enemy.hp <= 0);
   resolveDeaths(run);
   for (const parent of split) {
     for (const offset of [-13, 13]) spawnEnemy(run, 'droplet', { x: parent.x + offset, y: parent.y });
   }
-  const won = resolveEncounter(run);
+  return resolveEncounter(run);
+}
+
+function stepExpanded(run: RunState, input: RunInput) {
+  const won = tickExpandedArena(run, input);
   if (run.player.hp <= 0) finish(run, 'defeat');
   else if (won) finish(run, 'victory');
   else {

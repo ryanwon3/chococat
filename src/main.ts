@@ -2,6 +2,8 @@ import './styles.css';
 import { AccountError, accounts, type Account } from './browser/account-api';
 import { accountScreens, errorMessage } from './browser/account-ui';
 import { createClock } from './browser/clock';
+import { onlineScreen } from './browser/online-ui';
+import { normalizeRoomCode, type OnlineMode } from './shared/online';
 import { bindInput, isEditable } from './browser/input';
 import { renderRun } from './browser/render';
 import { savedConnection } from './browser/saved-client';
@@ -13,7 +15,7 @@ import type { RunFrame, RunResultView } from './shared/saved-solo';
 import { isUuid } from './shared/workshop';
 
 const root = document.querySelector<HTMLElement>('#app')!;
-let screen: 'title' | 'modes' | 'account' | 'run' | 'summary' = 'title';
+let screen: 'title' | 'modes' | 'account' | 'run' | 'summary' | 'online' = 'title';
 let user: Account | null = null;
 let run: RunState | null = null;
 let frame: RunFrame | null = null;
@@ -30,10 +32,18 @@ let retry: ReturnType<typeof setTimeout> | undefined;
 const neutral = { moveX: 0, moveY: 0, dashPressed: false };
 
 const screens = accountScreens(root, home);
+const online = onlineScreen(root, {
+  back() { reset(); setUrl(); screen = 'modes'; ui.showModeSelect(); },
+  home,
+  joined(code) { setUrl(undefined, code); },
+  saved(runId) { setUrl(runId); },
+  openMode: startOnline,
+});
 const ui = mountUi(root, {
   onModes() { screen = 'modes'; ui.showModeSelect(); },
   onStartSolo: startPractice,
   onSaved() { requireAccount(startSaved); },
+  onOnline(mode) { startOnline(mode); },
   onSignIn() { requireAccount(home); },
   onSignOut() { void logout(); },
   onWorkshop() { requireAccount(() => {
@@ -85,6 +95,7 @@ function clearInput() {
 }
 function reset() {
   generation++;
+  online.close();
   remote?.close();
   remote = null;
   run = null;
@@ -100,9 +111,10 @@ function reset() {
   clock.reset();
   input.clear();
 }
-function setUrl(runId?: string) {
+function setUrl(runId?: string, roomCode?: string) {
   const url = new URL(location.href);
   if (runId) url.searchParams.set('run', runId); else url.searchParams.delete('run');
+  if (roomCode) url.searchParams.set('room', roomCode); else url.searchParams.delete('room');
   history.replaceState(null, '', url);
 }
 function setUser(account: Account | null) {
@@ -180,6 +192,14 @@ function startPractice() {
   sync(run);
   if (context) renderRun(context, run, walkStartedAt);
 }
+function startOnline(mode: OnlineMode, code?: string) {
+  requireAccount(() => {
+    reset();
+    setUrl(undefined, code);
+    screen = 'online';
+    online.showConnect(mode, code);
+  });
+}
 async function startSaved() {
   if (!user) { requireAccount(startSaved); return; }
   reset();
@@ -219,6 +239,16 @@ function present(result: RunResultView) {
     setUrl(id);
     screen = 'account';
     screens.notice('Run interrupted', 'The game server restarted before the run was saved.');
+    return;
+  }
+  if (result.summary.online) {
+    if (screen !== 'online' || id !== result.runId) {
+      reset();
+      id = result.runId;
+      screen = 'online';
+      setUrl(id);
+    }
+    online.showResult(result);
     return;
   }
   if (screen !== 'summary' || id !== result.runId) {
@@ -281,10 +311,12 @@ function animate(timestamp: number) {
     sync(run);
   } else if (remote?.ready() && !document.hidden && frame?.status === 'playing' && timestamp - lastSend >= 32) {
     lastSend = timestamp;
-    remote.send({ kind: 'input', ...input.consume() });
+    const { moveX, moveY, dashPressed } = input.consume();
+    remote.send({ kind: 'input', moveX, moveY, dashPressed });
   }
   if (frame && context) renderRun(context, frame, walkStartedAt);
   ui.renderSummaryAvatar(timestamp);
+  online.animate(timestamp);
   requestAnimationFrame(animate);
 }
 ui.showTitle();
@@ -294,7 +326,10 @@ void accounts.me().then(async account => {
   if (generation !== opening || screen === 'account') return;
   setUser(account);
   if (screen !== 'title') return;
-  const wanted = new URL(location.href).searchParams.get('run');
+  const params = new URL(location.href).searchParams;
+  const invited = normalizeRoomCode(params.get('room'));
+  if (invited) { startOnline('duo', invited); return; }
+  const wanted = params.get('run');
   if (isUuid(wanted)) {
     const result = await accounts.result(wanted).catch(() => null);
     if (generation !== opening || screen !== 'title') return;

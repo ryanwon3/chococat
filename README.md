@@ -2,6 +2,10 @@
 
 **Solo Practice** runs in your browser. **Saved Solo** plays the same game on the server and saves signed-in players’ results, Star Charms, and Workshop ranks.
 
+**1v1 Survival** puts two signed-in players in mirrored arenas. Both select from the same timed cards, and the player who lasts longer wins. **Duo Survival** gives the team one stage and shared XP, with separate weapons and Workshop ranks.
+
+Choose either online mode, create a private room, and share the invite link or six-character code. Both players select **Ready**, then the host selects **Start match**. The host plays Chococat and the guest plays Keroppi. Hold **E** near a downed teammate for two seconds to revive them in Duo. Both players can find saved results in **Run History**.
+
 ## Combat and builds
 
 Start with Comet Thread and up to two additional weapon slots. Stardust drafts offer new weapons, five-rank weapon paths, and general upgrades. Defeat a miniboss to choose a Pact with a lasting tradeoff or take supplies to heal. The expanded run culminates in the Ink Moon encounter. Both Solo modes use the same combat rules.
@@ -24,7 +28,8 @@ In a second terminal, run `npm run dev` and open **http://127.0.0.1:5173**. Use 
 | WASD or arrow keys | Move |
 | Space | Dash |
 | 1–4 or click | Choose an offered upgrade or Pact |
-| Escape | Pause or resume |
+| E (Duo) | Hold near a downed teammate to revive |
+| Escape | Pause in Solo or open the online match menu |
 
 Sign up from the title screen, then choose **Play → Saved Solo**. Earn Star Charms from completed runs and use them in the **Workshop**. **Run History** opens past results.
 
@@ -41,7 +46,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-See [testing.md](./testing.md) for evidence and [spec.md](./spec.md) for team modes.
+See [testing.md](./testing.md) for evidence and [the multiplayer plan](./docs/multiplayer-plan.md) for implementation and verification details.
 
 ## Deploy to Railway
 

@@ -32,9 +32,9 @@ export const KEEPER_SHOT_SPEED = 155;
 export const KEEPER_SHOT_DAMAGE = 14;
 export const TAU = 2 * Math.PI;
 
-export function scaledHp(base: number, tick: number): number {
+export function scaledHp(base: number, tick: number, multiplier = 1): number {
   const minutes = Math.floor(tick / (60 * TICKS_PER_SECOND));
-  return Math.ceil(base * (10 + minutes) / 10);
+  return Math.ceil(base * (10 + minutes) / 10 * multiplier);
 }
 
 export function waveNumber(tick: number): number {

@@ -2,6 +2,7 @@ import { GENERAL_IDS, GENERALS, PACTS, WEAPONS, type Loadout } from '../game/ars
 import { describeCard } from '../game/expanded-drafts';
 import { MAJOR_NAMES } from '../game/expansion';
 import { TICKS_PER_SECOND, waveNumber } from '../game/config';
+import { MODE_NAMES, type OnlineMode } from '../shared/online';
 import type { RunFrame } from '../shared/saved-solo';
 import type { Draft, Ranks, RunSummary, UpgradeId } from '../game/types';
 import { UPGRADE_IDS, UPGRADES, xpForLevel } from '../game/upgrades';
@@ -11,6 +12,7 @@ export interface UiActions {
   onStartSolo(): void;
   onModes(): void;
   onSaved(): void;
+  onOnline(mode: OnlineMode): void;
   onSignIn(): void;
   onSignOut(): void;
   onWorkshop(): void;
@@ -139,17 +141,25 @@ export function mountUi(root: HTMLElement, actions: UiActions): UiView {
       <div><h2>Saved Solo</h2><p>Save results to Run History, earn Star Charms, and use Workshop upgrades.</p>
         <button class="primary" data-saved>Saved Solo</button></div>
     </div>`;
+    const onlineCard = (mode: OnlineMode, description: string) => `<div class="mode-card">
+      <div class="mode-art online-art ${mode}" aria-hidden="true"><span class="star-spark"></span></div>
+      <div><h2>${MODE_NAMES[mode]}</h2><p>${description}</p><button class="primary" data-${mode}>${MODE_NAMES[mode]}</button></div>
+    </div>`;
+    const online = onlineCard('duel', 'Outlast a friend in mirrored arenas with the same upgrade offers.') +
+      onlineCard('duo', 'Share a stage, build separately, and revive each other when downed.');
     root.innerHTML = `<section class="menu mode-screen">
       ${sky}
       <div class="menu-content">
         <p class="series">Paper Moon Theatre</p>
         <h1>Choose a mode</h1>
-        <div class="mode-options">${username ? saved + practice : practice + saved}</div>
+        <div class="mode-options">${(username ? saved + practice : practice + saved) + online}</div>
         <button class="quiet back" data-back>Back</button>
       </div>
     </section>`;
     const practiceButton = button('[data-solo]', actions.onStartSolo);
     const savedButton = button('[data-saved]', actions.onSaved);
+    button('[data-duel]', () => actions.onOnline('duel'));
+    button('[data-duo]', () => actions.onOnline('duo'));
     button('[data-back]', actions.onMainMenu);
     (username ? savedButton : practiceButton).focus();
   }

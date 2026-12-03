@@ -27,12 +27,15 @@ export async function transaction<T>(pool: Pool, action: (client: PoolClient) =>
 }
 
 export async function migrate(pool: Pool) {
-  const sql = await readFile(new URL('./schema.sql', import.meta.url), 'utf8');
+  const migrations = ['schema.sql', 'online-schema.sql'];
   await transaction(pool, async client => {
     await client.query('SELECT pg_advisory_xact_lock(8172001)');
     await client.query('CREATE TABLE IF NOT EXISTS schema_migrations(version integer PRIMARY KEY)');
-    if ((await client.query('SELECT 1 FROM schema_migrations WHERE version = 1')).rowCount) return;
-    await client.query(sql);
-    await client.query('INSERT INTO schema_migrations(version) VALUES (1)');
+    for (const [index, name] of migrations.entries()) {
+      const version = index + 1;
+      if ((await client.query('SELECT 1 FROM schema_migrations WHERE version=$1', [version])).rowCount) continue;
+      await client.query(await readFile(new URL(name, import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations(version) VALUES ($1)', [version]);
+    }
   });
 }

@@ -416,3 +416,66 @@ canvas { display: block; width: 100%; height: auto; }
 @media (max-height: 430px) {
   .game { --board: min(calc(100vw - 20px), 48rem); }
 }
+
+.online-art.duel { background-color: #695070; }
+.online-art.duo { background-color: #35655e; }
+.online-menu .menu-content { max-width: 52rem; }
+.online-menu h1 { font-size: clamp(2.2rem, 7vw, 4.6rem); }
+.online-join { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1rem 0; }
+.online-join input {
+  width: 9rem; min-height: 2.75rem; padding: .45rem .6rem; border: 1px solid #d0a17b;
+  border-radius: .35rem; background: #f8e7c5; color: #322337; text-transform: uppercase;
+}
+.online-invitation, .online-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0; }
+.online-invitation strong { margin-left: .4rem; font: 700 1.4rem Georgia, serif; letter-spacing: .13em; color: #ffe4b2; }
+.online-seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.online-seats article { display: block; min-height: unset; padding: .8rem 1rem; }
+.online-seats h2, .online-player h2 { margin: 0; font: 700 1rem Georgia, serif; }
+.online-notice { color: #ffdda6; margin: .3rem 0; }
+.online-notice:empty { display: none; }
+
+.online-play {
+  position: relative;
+  width: min(100% - 1rem, 960px, max(480px, calc((100dvh - 160px) * 1.5)));
+  margin: .5rem auto;
+}
+.online-hud { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: .5rem; margin-bottom: .4rem; }
+.online-player { min-width: 0; padding: .28rem .6rem; background: #32253b; border: 1px solid #9e775d; border-radius: .35rem; }
+.online-player:nth-child(2) { grid-column: 3; grid-row: 1; text-align: right; border-color: #639683; }
+.online-player small { margin-left: .25rem; font: 700 .72rem system-ui; color: #d9ee9d; }
+.online-player p { margin: .15rem 0; font-size: .74rem; overflow-wrap: anywhere; }
+.online-player meter { width: 68%; height: .55rem; vertical-align: middle; }
+.online-player meter[data-dash] { width: 24%; }
+.online-clock {
+  grid-column: 2; grid-row: 1; display: grid; justify-items: center; color: #ffdfad;
+  padding: .25rem .4rem; text-align: center;
+}
+.online-clock strong { font: 700 1.28rem Georgia, serif; font-variant-numeric: tabular-nums; }
+.online-clock span { font-size: .68rem; }
+.online-stage { display: grid; overflow: hidden; position: relative; border: 2px solid #bc9172; border-radius: .4rem; background: #372d3b; }
+.online-stage:focus-visible { outline: 2px solid #a7e6dc; outline-offset: 2px; }
+.split-stage .online-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.split-stage .online-pane + .online-pane { border-left: 2px solid #e4b786; }
+.online-pane canvas { display: block; width: 100%; height: auto; }
+.online-footer { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; margin: .4rem 0; }
+.online-build { flex: 1 1 15rem; display: flex; flex-wrap: wrap; gap: .3rem; font-size: .74rem; }
+.online-build > span { padding: .15rem .35rem; background: #342839; border-radius: .3rem; }
+.online-xp { display: flex; align-items: center; gap: .4rem; font-size: .72rem; }
+.online-xp meter { width: 4rem; }
+.online-controls { font-size: .72rem; margin: .25rem 0; }
+.online-draft, .online-leave { border: 1px solid #bf946d; border-radius: .55rem; background: #312537; color: #fff1d3; padding: .75rem; }
+.online-draft { position: absolute; top: 29%; left: 3%; right: 3%; z-index: 3; box-shadow: 0 0 0 100vmax #17112260; }
+.online-draft h2 { margin: .15rem 0 .5rem; font: 700 1.2rem Georgia, serif; }
+.online-draft h2 small { color: #ffcf97; margin-left: .3rem; }
+.online-draft-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr)); gap: .35rem; }
+.online-draft .upgrade-card { min-height: 7rem; padding: .45rem; overflow-wrap: anywhere; }
+.online-draft .upgrade-card kbd { position: static; width: fit-content; }
+.online-draft .upgrade-card.picked { outline: 2px solid #92debb; opacity: 1; }
+.online-leave::backdrop { background: #171122a6; }
+@media (max-width: 540px) {
+  .online-play { width: calc(100% - .6rem); }
+  .online-hud { grid-template-columns: minmax(0, 1fr) 4.6rem minmax(0, 1fr); }
+  .online-player { padding: .25rem; }
+  .online-player h2, .online-seats h2 { font-size: .85rem; }
+  .online-draft { top: 5%; left: 1%; right: 1%; }
+}

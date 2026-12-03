@@ -1,8 +1,9 @@
 import {
-  ARENA_HEIGHT, ARENA_WIDTH, KEEPER_GAP_SIZE, KEEPER_HP, KEEPER_RING_RADIUS,
+  ARENA_HEIGHT, KEEPER_GAP_SIZE, KEEPER_HP, KEEPER_RING_RADIUS,
   KEEPER_SHOT_DAMAGE, KEEPER_SHOT_SPEED, KEEPER_SLOTS, KEEPER_TRANSITION,
   KEEPER_VOLLEY, KEEPER_WARNING, TAU, scaledHp,
 } from './config';
+import { arenaWidth } from './arena';
 import { emitProjectile } from './combat';
 import type { RunState } from './types';
 
@@ -10,9 +11,9 @@ export function enterKeeper(run: RunState) {
   run.enemies = [];
   run.projectiles = run.projectiles.filter(shot => shot.friendly);
   run.hostileCount = 0;
-  const hp = scaledHp(KEEPER_HP, run.tick);
+  const hp = scaledHp(KEEPER_HP, run.tick, run.mode === 'duo' ? 1.35 : 1);
   run.keeper = {
-    id: run.nextEnemyId++, x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2,
+    id: run.nextEnemyId++, x: arenaWidth(run) / 2, y: ARENA_HEIGHT / 2,
     hp, maxHp: hp, radius: 38, orbitHitAt: [-Infinity, -Infinity],
     cue: null, gap: 0, direction: 1, nextVolley: run.tick + KEEPER_VOLLEY, reverseAt: null,
   };

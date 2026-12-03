@@ -137,16 +137,30 @@ function drawEnemy(ctx: Canvas, enemy: Enemy, tick: number) {
   ctx.restore();
 }
 
-function drawPlayer(ctx: Canvas, run: RunFrame, walkStartedAt: number | null) {
+interface ActorView { frame: RunFrame; seat: 0 | 1; walk: number | null; state?: 'alive' | 'down' | 'out'; downUntil?: number }
+interface RenderOptions { seat?: 0 | 1; mirrored?: boolean; primary?: Omit<ActorView, 'frame' | 'seat' | 'walk'>; partner?: ActorView }
+
+function stageText(ctx: Canvas, text: string, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (ctx.getTransform().a < 0) ctx.scale(-1, 1);
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
+function drawPlayer(ctx: Canvas, run: RunFrame, walkStartedAt: number | null, seat: 0 | 1,
+  state?: ActorView['state'], downUntil?: number) {
+  if (state === 'out') return;
   const { x, y, dashUntil, dashDirection, immuneUntil } = run.player;
   if (run.tick < dashUntil && !reducedMotion.matches) {
     circle(ctx, x - dashDirection.x * 16, y - dashDirection.y * 16, 14, '#82b7f056');
   }
   ctx.lineWidth = 2;
-  circle(ctx, x, y, 15, '#182333', '#bae5d9');
+  if (seat === 0) circle(ctx, x, y, 15, '#182333', '#bae5d9');
+  else polygon(ctx, [x, y - 18, x + 18, y, x, y + 18, x - 18, y], '#274640', '#cfed8b');
   if (run.tick < immuneUntil && !reducedMotion.matches) circle(ctx, x, y, 18, '#f8b5c922', '#ffc6cc');
-  const pose = arenaAvatarPose(run.tick, walkStartedAt, immuneUntil);
-  if (!drawAvatar(ctx, PLAYER_AVATAR[1], pose, x, y, 42)) {
+  const pose = state === 'down' ? 'knockout' : arenaAvatarPose(run.tick, walkStartedAt, immuneUntil);
+  if (!drawAvatar(ctx, (seat === 0 ? PLAYER_AVATAR[1] : PLAYER_AVATAR[2]), pose, x, y, 42)) {
     ctx.lineWidth = 1;
     polygon(ctx, [x - 10, y - 3, x - 8, y - 12, x - 2, y - 6, x + 2, y - 6,
       x + 8, y - 12, x + 10, y - 3, x + 10, y + 5, x + 5, y + 9, x - 5, y + 9, x - 10, y + 5],
@@ -160,7 +174,9 @@ function drawPlayer(ctx: Canvas, run: RunFrame, walkStartedAt: number | null) {
   ctx.fillStyle = '#e7f1ff';
   ctx.font = 'bold 11px system-ui';
   ctx.textAlign = 'center';
-  ctx.fillText('P1', x, y > ARENA_HEIGHT - 35 ? y - 21 : y + 29);
+  const name = 'P' + (seat + 1);
+  const label = state === 'down' ? name + ' · ' + Math.max(0, Math.ceil(((downUntil ?? 0) - run.tick) / TICKS_PER_SECOND)) + 's' : name;
+  stageText(ctx, label, x, y > ARENA_HEIGHT - 35 ? y - 21 : y + 29);
 }
 
 function warningLine(ctx: Canvas, x: number, y: number, angle: number, length: number, active: boolean, width: number) {
@@ -256,13 +272,14 @@ function drawHazards(ctx: Canvas, run: RunFrame) {
 
 function drawMarquee(ctx: Canvas, title: string) {
   ctx.save();
+  ctx.translate((ctx.canvas.width - ARENA_WIDTH) / 2, 0);
   ctx.lineWidth = 1;
   polygon(ctx, [320, 54, 336, 46, 624, 46, 640, 54, 631, 69, 640, 83, 320, 83, 329, 69],
     '#392a38f4', '#d0a17b');
   ctx.font = 'bold 16px Georgia, serif';
   ctx.fillStyle = '#ffe3ae';
   ctx.textAlign = 'center';
-  ctx.fillText(title.toUpperCase(), 480, 70);
+  stageText(ctx, title.toUpperCase(), 480, 70);
   ctx.restore();
 }
 
@@ -277,17 +294,20 @@ function drawEncounter(ctx: Canvas, run: RunFrame) {
   if (run.tick - encounter.start < 120) drawMarquee(ctx, MAJOR_NAMES[encounter.kind]);
 }
 
-export function renderRun(ctx: Canvas, run: RunFrame, walkStartedAt: number | null) {
+export function renderRun(ctx: Canvas, run: RunFrame, walkStartedAt: number | null, options: RenderOptions = {}) {
+  ctx.save();
+  if (options.mirrored) { ctx.translate(ctx.canvas.width, 0); ctx.scale(-1, 1); }
   if (!backdrop) {
     backdrop = document.createElement('canvas');
     backdrop.width = ARENA_WIDTH;
     backdrop.height = ARENA_HEIGHT;
     drawPaperStage(backdrop.getContext('2d')!);
   }
-  ctx.drawImage(backdrop, 0, 0);
+  ctx.drawImage(backdrop, 0, 0, ctx.canvas.width, ARENA_HEIGHT);
   if (run.keeper) keeperWarning(ctx, run.keeper);
   for (const enemy of run.enemies) beetleWarning(ctx, enemy);
   drawHazards(ctx, run);
+  if (options.partner) drawHazards(ctx, options.partner.frame);
   ctx.lineWidth = 1;
   for (const pickup of run.pickups) {
     const { x, y } = pickup;
@@ -308,14 +328,23 @@ export function renderRun(ctx: Canvas, run: RunFrame, walkStartedAt: number | nu
   if (run.keeper) drawKeeper(ctx, run.keeper, run.tick);
   drawEncounter(ctx, run);
   for (const shot of run.projectiles) drawPaperShot(ctx, shot);
+  drawOrbits(ctx, run);
+  const partner = options.partner;
+  if (partner && partner.state === 'alive') drawOrbits(ctx, partner.frame);
+  drawPlayer(ctx, run, walkStartedAt, options.seat ?? 0, options.primary?.state, options.primary?.downUntil);
+  if (partner) drawPlayer(ctx, partner.frame, partner.walk, partner.seat, partner.state, partner.downUntil);
+  if (!run.expansion && run.keeper && run.tick < KEEPER_TICK + 2 * TICKS_PER_SECOND) {
+    drawMarquee(ctx, 'The Orrery Keeper awakens');
+  }
+  ctx.restore();
+}
+
+function drawOrbits(ctx: Canvas, run: RunFrame) {
+  if (run.player.hp <= 0) return;
   const { orbitCount } = combatStats(run);
   for (let index = 0; index < orbitCount; index++) {
     const lantern = run.expansion?.loadout.weapons.find(weapon => weapon.id === 'orbit');
     const { x, y } = lantern ? expandedOrbitPosition(run.player, run.tick, lantern.branch, index) : orbitPosition(run, index);
     drawPaperLantern(ctx, x, y, lantern?.branch);
-  }
-  drawPlayer(ctx, run, walkStartedAt);
-  if (!run.expansion && run.keeper && run.tick < KEEPER_TICK + 2 * TICKS_PER_SECOND) {
-    drawMarquee(ctx, 'The Orrery Keeper awakens');
   }
 }

@@ -1,3 +1,4 @@
+import { MODE_NAMES } from '../shared/online';
 import { accounts, type Account } from './account-api';
 import type { RunResultView } from '../shared/saved-solo';
 import { UPGRADE_IDS, WORKSHOP, nextRankPrice, type Purchase, type WorkshopView } from '../shared/workshop';
@@ -127,15 +128,20 @@ export function accountScreens(root: HTMLElement, home: () => void) {
       try {
         const page = await accounts.history(cursor);
         if (!view.screen.isConnected) return;
-        view.message(!page.records.length && !list.childElementCount ? 'Your Saved Solo runs will appear here.' : '');
+        view.message(!page.records.length && !list.childElementCount ? 'Your saved runs will appear here.' : '');
         for (const run of page.records) {
           const button = document.createElement('button');
           button.className = 'quiet history-row';
           const title = run.status === 'interrupted' ? 'Interrupted' : {
             victory: 'Victory', defeat: 'Defeat', abandoned: 'Abandoned',
           }[run.summary.outcome];
-          button.textContent = title + ' · ' + new Date(run.finishedAt).toLocaleString() +
-            (run.status === 'ready' ? ' · +' + run.award + ' Charms' : '');
+          const mode = run.status === 'interrupted' ? run.mode : run.summary.online?.mode;
+          const result = run.status === 'ready' ? run.summary.online?.result : undefined;
+          const outcome = result === 'draw' ? 'Draw' : result === 'defeat' ? 'Team defeated' : title;
+          const seconds = run.status === 'ready' ? Math.floor(run.summary.tick / 60) : null;
+          const duration = seconds === null ? '' : ' · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+          button.textContent = outcome + (mode ? ' · ' + MODE_NAMES[mode] : '') + ' · ' + new Date(run.finishedAt).toLocaleString() +
+            duration + (run.status === 'ready' ? ' · +' + run.award + ' Charms' : '');
           button.onclick = () => open(run);
           list.append(button);
         }

@@ -1,5 +1,6 @@
-import { ARENA_HEIGHT, ARENA_WIDTH, BATCH_INTERVAL, ENEMY_CAP, TICKS_PER_SECOND, scaledHp, waveNumber } from './config';
+import { ARENA_HEIGHT, BATCH_INTERVAL, ENEMY_CAP, TICKS_PER_SECOND, scaledHp, waveNumber } from './config';
 import { clamp, emitProjectile, hurtPlayer, overlaps, unit } from './combat';
+import { arenaWidth, liveClosest } from './arena';
 import { addArea } from './expanded-weapons';
 import { nextRandom } from './rng';
 import type { Enemy, Point, RegularKind, RunState } from './types';
@@ -19,23 +20,24 @@ const ENEMIES = {
 
 export function spawnEnemy(run: RunState, kind: RegularKind, position?: Point) {
   const { hp: baseHp, radius, contact, xp } = ENEMIES[kind];
+  const width = arenaWidth(run);
   let { x, y } = position ?? { x: 0, y: 0 };
   if (!position) {
     const edge = nextRandom(run.waveRng);
     const offset = nextRandom(edge.state);
     run.waveRng = offset.state;
     const side = Math.floor(edge.value * 4);
-    const alongX = radius + offset.value * (ARENA_WIDTH - 2 * radius);
+    const alongX = radius + offset.value * (width - 2 * radius);
     const alongY = radius + offset.value * (ARENA_HEIGHT - 2 * radius);
-    x = side === 0 ? radius : side === 1 ? ARENA_WIDTH - radius : alongX;
+    x = side === 0 ? radius : side === 1 ? width - radius : alongX;
     y = side === 2 ? radius : side === 3 ? ARENA_HEIGHT - radius : alongY;
   }
   const expandedXp = run.tick < 2400 ? 3 : run.tick < 6300 ? 2 : 1;
-  const hp = kind === 'droplet' ? baseHp : scaledHp(baseHp, run.tick);
+  const hp = kind === 'droplet' ? baseHp : scaledHp(baseHp, run.tick, run.mode === 'duo' ? 1.35 : 1);
   if (run.enemies.length >= ENEMY_CAP) run.enemies.shift();
   run.enemies.push({
     id: run.nextEnemyId++, kind,
-    x: clamp(x, radius, ARENA_WIDTH - radius), y: clamp(y, radius, ARENA_HEIGHT - radius),
+    x: clamp(x, radius, width - radius), y: clamp(y, radius, ARENA_HEIGHT - radius),
     hp, maxHp: hp, radius, contact, xp: run.expansion && kind !== 'droplet' ? expandedXp : xp,
     nextAction: run.tick + (kind === 'moth' ? 123 : kind === 'droplet' ? 27 : 0),
     chargeLeft: 0, attack: null, orbitHitAt: [-Infinity, -Infinity],
@@ -47,7 +49,8 @@ export function spawnScheduledBatch(run: RunState) {
   if (run.expansion) {
     const elapsed = run.tick / 60;
     const encounter = run.expansion.encounter;
-    if (encounter && (run.tick - encounter.start < 240 || run.tick % (2 * BATCH_INTERVAL) !== 0)) return;
+    if (encounter && (run.mode === 'duel' ? encounter.start === run.tick :
+      run.tick - encounter.start < 240 || run.tick % (2 * BATCH_INTERVAL) !== 0)) return;
     const groups: [number, RegularKind[]][] = [
       [0, ['mite', 'mite']],
       [24, ['mite', 'mite', 'beetle']],
@@ -64,6 +67,7 @@ export function spawnScheduledBatch(run: RunState) {
     ];
     const group = groups.reduce((selected, [time, kinds]) => time <= elapsed ? kinds : selected, groups[0][1]);
     for (const kind of group) spawnEnemy(run, kind);
+    if (run.mode === 'duo') spawnEnemy(run, 'mite');
     return;
   }
   spawnEnemy(run, 'mite');
@@ -81,7 +85,7 @@ function walk(run: RunState, enemy: Enemy, dx: number, dy: number, speed: number
     if ((enemy.rootedUntil ?? 0) > run.tick) return;
     if ((enemy.chilledUntil ?? 0) > run.tick || (enemy.slowedUntil ?? 0) > run.tick) speed *= .75;
   }
-  enemy.x = clamp(enemy.x + dx * speed / TICKS_PER_SECOND, enemy.radius, ARENA_WIDTH - enemy.radius);
+  enemy.x = clamp(enemy.x + dx * speed / TICKS_PER_SECOND, enemy.radius, arenaWidth(run) - enemy.radius);
   enemy.y = clamp(enemy.y + dy * speed / TICKS_PER_SECOND, enemy.radius, ARENA_HEIGHT - enemy.radius);
 }
 
@@ -138,7 +142,8 @@ function keepDistance(run: RunState, enemy: Enemy, distance: number, aim: Point,
 }
 
 function updateSpecial(run: RunState, enemy: Enemy, distance: number, aim: Point) {
-  const { tick, player } = run;
+  const { tick } = run;
+  const player = liveClosest(run, enemy);
   const attack = enemy.attack;
   const facing = distance ? aim : { x: 0, y: 1 };
   switch (enemy.kind) {
@@ -179,7 +184,7 @@ function updateSpecial(run: RunState, enemy: Enemy, distance: number, aim: Point
     case 'guard':
       if (attack) {
         if (tick < attack.until) return;
-        if (overlaps(enemy, player, 58)) hurtPlayer(run, 15);
+        if (overlaps(enemy, player, 58)) hurtPlayer(run, 15, player);
         enemy.attack = null;
         enemy.nextAction = tick + 120;
         enemy.exposedUntil = tick + 72;
@@ -219,8 +224,9 @@ export function updateWards(run: RunState) {
 
 export function updateEnemies(run: RunState) {
   for (const enemy of run.enemies) {
-    const dx = run.player.x - enemy.x;
-    const dy = run.player.y - enemy.y;
+    const player = liveClosest(run, enemy);
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy);
     const aim = unit(dx, dy);
     if (enemy.kind === 'mite') walk(run, enemy, aim.x, aim.y, 85);

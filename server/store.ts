@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { VERSION } from '../src/game/config';
+import type { OnlineMode, Pair } from '../src/shared/online';
 import type { RunSummary } from '../src/game/types';
 import type { HistoryPage, RunResultView, SavedResult, StoredRun } from '../src/shared/saved-solo';
 import { ZERO_RANKS, nextRankPrice, type Purchase, type PurchaseResult, type WorkshopRanks, type WorkshopView } from '../src/shared/workshop';
@@ -21,6 +22,7 @@ async function workshop(db: Pick<Pool, 'query'>, id: string): Promise<WorkshopVi
 
 interface ResultRow {
   id: string;
+  mode: 'solo' | OnlineMode;
   status: 'active' | 'finalized' | 'interrupted';
   finished_at: Date;
   summary: RunSummary;
@@ -29,17 +31,40 @@ interface ResultRow {
 }
 export interface SavedStart { runId: string; seed: number; ranks: WorkshopRanks }
 export interface HistoryCursor { finishedAt: string; runId: string }
-const selectResult = 'SELECT r.id,r.status,r.finished_at,s.summary,s.award,s.balance_after ' +
+const selectResult = 'SELECT r.id,r.mode,r.status,r.finished_at,s.summary,s.award,s.balance_after ' +
   'FROM runs r LEFT JOIN run_results s ON s.run_id=r.id AND s.account_id=r.account_id ';
 function resultView(row: ResultRow): RunResultView {
   if (row.status === 'active') return { status: 'active', runId: row.id };
   const finishedAt = row.finished_at.toISOString();
-  return row.status === 'interrupted' ? { status: 'interrupted', runId: row.id, finishedAt } :
+  return row.status === 'interrupted' ? { status: 'interrupted', runId: row.id, finishedAt, mode: row.mode === 'solo' ? undefined : row.mode } :
     { status: 'ready', runId: row.id, finishedAt, summary: row.summary, award: row.award, balanceAfter: row.balance_after };
 }
 export function soloReward(summary: Readonly<RunSummary>) {
   return summary.outcome === 'abandoned' ? 0 :
     Math.floor(summary.tick / 1800) + 2 * summary.bossKills + (summary.outcome === 'victory' ? 3 : 0);
+}
+
+async function finishAccount(client: PoolClient, runId: string, accountId: string,
+  summary: Readonly<RunSummary>, award: number, balance: number): Promise<SavedResult> {
+  const row = (await client.query<ResultRow>(selectResult + 'WHERE r.account_id=$1 AND r.id=$2 FOR UPDATE OF r',
+    [accountId, runId])).rows[0];
+  if (!row || row.status === 'interrupted') throw new Error('Run is unavailable.');
+  const old = resultView(row);
+  if (old.status === 'ready') return old;
+  const balanceAfter = balance + award;
+  await client.query('INSERT INTO run_results VALUES ($1,$2,$3,$4,$5)', [runId, accountId, summary, award, balanceAfter]);
+  if (award) {
+    await client.query('INSERT INTO reward_ledger VALUES ($1,$2,$3)', [runId, accountId, award]);
+    await client.query('UPDATE accounts SET balance=$2 WHERE id=$1', [accountId, balanceAfter]);
+  }
+  const { rows } = await client.query<{ finished_at: Date }>(
+    "UPDATE runs SET status='finalized',finished_at=date_trunc('milliseconds',now()) WHERE id=$1 RETURNING finished_at", [runId]);
+  return { status: 'ready', runId, summary, award, balanceAfter, finishedAt: rows[0].finished_at.toISOString() };
+}
+
+export function onlineReward(summary: RunSummary, eligible: boolean) {
+  if (!eligible || summary.online?.reason !== 'combat') return 0;
+  return Math.floor(summary.tick / 1800) + 2 * (summary.online.mode === 'duo' ? summary.online.team.bossKills : summary.bossKills);
 }
 
 export function createStore(pool: Pool) {
@@ -78,7 +103,7 @@ export function createStore(pool: Pool) {
       return transaction(pool, async client => {
         await lockAccount(client, id);
         const live = (await client.query<{ id: string; seed: string; workshop_ranks: WorkshopRanks }>(
-          "SELECT id,seed,workshop_ranks FROM runs WHERE account_id=$1 AND status='active'", [id],
+          "SELECT id,seed,workshop_ranks FROM runs WHERE account_id=$1 AND status='active' AND mode='solo'", [id],
         )).rows[0];
         if (live) return { runId: live.id, seed: Number(live.seed), ranks: live.workshop_ranks };
         const { ranks } = await workshop(client, id);
@@ -90,8 +115,36 @@ export function createStore(pool: Pool) {
         return { runId: rows[0].id, seed, ranks };
       });
     },
+    startOnline(mode: OnlineMode, matchId: string, seed: number, accounts: Pair<string>): Promise<Pair<SavedStart>> {
+      return transaction(pool, async client => {
+        // Workshop purchases and both-seat finalization take these locks in the same order.
+        for (const account of [...accounts].sort()) await lockAccount(client, account);
+        const add = async (id: string) => {
+          const { ranks } = mode === 'duo' ? await workshop(client, id) : { ranks: ZERO_RANKS };
+          await client.query(
+            'INSERT INTO runs(account_id,seed,workshop_ranks,engine_version,mode,match_id) VALUES ($1,$2,$3,$4,$5,$6) ' +
+            'ON CONFLICT (match_id,account_id) DO NOTHING',
+            [id, seed, ranks, VERSION, mode, matchId],
+          );
+          const { rows } = await client.query<{ id: string; workshop_ranks: WorkshopRanks }>(
+            'SELECT id,workshop_ranks FROM runs WHERE match_id=$1 AND account_id=$2', [matchId, id],
+          );
+          return { runId: rows[0].id, seed, ranks: rows[0].workshop_ranks };
+        };
+        return [await add(accounts[0]), await add(accounts[1])];
+      });
+    },
+    finishOnline(accounts: Pair<string>, ids: Pair<string>, summaries: Pair<RunSummary>, eligible: Pair<boolean>): Promise<Pair<SavedResult>> {
+      return transaction(pool, async client => {
+        const balances = new Map<string, number>();
+        for (const id of [...accounts].sort()) balances.set(id, await lockAccount(client, id));
+        const save = (seat: 0 | 1) => finishAccount(client, ids[seat], accounts[seat], summaries[seat],
+          onlineReward(summaries[seat], eligible[seat]), balances.get(accounts[seat])!);
+        return [await save(0), await save(1)];
+      });
+    },
     async active(id: string) {
-      const { rows } = await pool.query<{ id: string }>("SELECT id FROM runs WHERE account_id=$1 AND status='active'", [id]);
+      const { rows } = await pool.query<{ id: string }>("SELECT id FROM runs WHERE account_id=$1 AND status='active' AND mode='solo'", [id]);
       return rows[0]?.id ?? null;
     },
     async result(accountId: string, runId: string) {
@@ -101,21 +154,7 @@ export function createStore(pool: Pool) {
     finish(runId: string, accountId: string, summary: Readonly<RunSummary>): Promise<SavedResult> {
       return transaction(pool, async client => {
         const balance = await lockAccount(client, accountId);
-        const row = (await client.query<ResultRow>(selectResult + 'WHERE r.account_id=$1 AND r.id=$2 FOR UPDATE OF r',
-          [accountId, runId])).rows[0];
-        if (!row || row.status === 'interrupted') throw new Error('Run is unavailable.');
-        const old = resultView(row);
-        if (old.status === 'ready') return old;
-        const award = soloReward(summary);
-        const balanceAfter = balance + award;
-        await client.query('INSERT INTO run_results VALUES ($1,$2,$3,$4,$5)', [runId, accountId, summary, award, balanceAfter]);
-        if (award) {
-          await client.query('INSERT INTO reward_ledger VALUES ($1,$2,$3)', [runId, accountId, award]);
-          await client.query('UPDATE accounts SET balance=$2 WHERE id=$1', [accountId, balanceAfter]);
-        }
-        const { rows } = await client.query<{ finished_at: Date }>(
-          "UPDATE runs SET status='finalized',finished_at=date_trunc('milliseconds',now()) WHERE id=$1 RETURNING finished_at", [runId]);
-        return { status: 'ready', runId, summary, award, balanceAfter, finishedAt: rows[0].finished_at.toISOString() };
+        return finishAccount(client, runId, accountId, summary, soloReward(summary), balance);
       });
     },
     async history(id: string, cursor: HistoryCursor | null): Promise<HistoryPage> {

@@ -46,20 +46,29 @@ export function xpForLevel(level: number, expanded = false): number {
 }
 
 export function updatePickups(run: RunState) {
-  const { player } = run;
-  const radius = combatStats(run).pickupRadius;
+  const candidates = (run.partner ? [run, run.partner] : [run]).filter(actor => actor.player.hp > 0)
+    .map(actor => ({ actor, radius: combatStats(actor).pickupRadius }));
   run.pickups = run.pickups.filter(pickup => {
     if (run.tick >= pickup.expiresAt) return false;
-    if (player.hp <= 0) return true;
+    let nearest: RunState | undefined;
+    let distance = Infinity;
+    for (const { actor, radius } of candidates) {
+      const { player } = actor;
+      if (pickup.kind === 'heart' && player.hp === player.maxHp) continue;
+      const length = Math.hypot(player.x - pickup.x, player.y - pickup.y);
+      if (length <= (pickup.kind === 'heart' ? PLAYER_RADIUS + 7 : radius) && length < distance) {
+        distance = length;
+        nearest = actor;
+      }
+    }
+    if (!nearest) return true;
+    const { player } = nearest;
     const dx = player.x - pickup.x;
     const dy = player.y - pickup.y;
-    const distance = Math.hypot(dx, dy);
     if (pickup.kind === 'heart') {
-      if (distance > PLAYER_RADIUS + 7 || player.hp === player.maxHp) return true;
-      player.hp = Math.min(player.maxHp, player.hp + pickup.value * (run.expansion && hasPact(run.expansion.loadout, 'winter') ? .5 : 1));
+      player.hp = Math.min(player.maxHp, player.hp + pickup.value * (nearest.expansion && hasPact(nearest.expansion.loadout, 'winter') ? .5 : 1));
       return false;
     }
-    if (distance > radius) return true;
     if (distance > PLAYER_RADIUS + 5 + 4) {
       pickup.x += 4 * dx / distance;
       pickup.y += 4 * dy / distance;
